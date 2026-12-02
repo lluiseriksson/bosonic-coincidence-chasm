@@ -13,7 +13,10 @@
 
 namespace BosonicCoincidenceChasm
 
-/-! ### Part 0: Pure Kernel-Verified O(M)-Merge 4-Variable Polynomial Reflection (Zero Extra Axioms) -/
+/-! ### Part 0: Pure Structurally Recursive O(M)-Merge 4-Variable Polynomial Reflection -/
+
+abbrev Mon4 := Nat × Nat × Nat × Nat
+abbrev Poly4 := List (Mon4 × Int)
 
 inductive Expr4 where
   | c : Int -> Expr4
@@ -25,11 +28,8 @@ inductive Expr4 where
   | sub : Expr4 -> Expr4 -> Expr4
   | neg : Expr4 -> Expr4
   | mul : Expr4 -> Expr4 -> Expr4
-  | poly : List ((Nat × Nat × Nat × Nat) × Int) -> Expr4
+  | poly : Poly4 -> Expr4
   deriving Repr
-
-abbrev Mon4 := Nat × Nat × Nat × Nat
-abbrev Poly4 := List (Mon4 × Int)
 
 def monCmp (a b : Mon4) : Ordering :=
   match compare a.1 b.1 with
@@ -64,25 +64,29 @@ def eval4 (x0 x1 x2 x3 : Int) : Expr4 -> Int
   | .mul a b => eval4 x0 x1 x2 x3 a * eval4 x0 x1 x2 x3 b
   | .poly p => evalPoly4 x0 x1 x2 x3 p
 
-/-- Linear-time merge of two sorted Poly4 lists. -/
-def polyMerge : Poly4 -> Poly4 -> Poly4
-  | [], q => q
-  | p, [] => p
-  | (m1, k1) :: r1, (m2, k2) :: r2 =>
+/-- Structurally recursive inner merge helper (so kernel reduces by rfl!). -/
+def polyMergeStep (m1 : Mon4) (k1 : Int) (r1 : Poly4) (mergeR1 : Poly4 -> Poly4) : Poly4 -> Poly4
+  | [] => (m1, k1) :: r1
+  | (m2, k2) :: r2 =>
     match monCmp m1 m2 with
-    | .lt => (m1, k1) :: polyMerge r1 ((m2, k2) :: r2)
-    | .gt => (m2, k2) :: polyMerge ((m1, k1) :: r1) r2
+    | .lt => (m1, k1) :: mergeR1 ((m2, k2) :: r2)
+    | .gt => (m2, k2) :: polyMergeStep m1 k1 r1 mergeR1 r2
     | .eq =>
       let s := k1 + k2
       match s == 0 with
-      | true => polyMerge r1 r2
-      | false => (m1, s) :: polyMerge r1 r2
+      | true => mergeR1 r2
+      | false => (m1, s) :: mergeR1 r2
+
+/-- Structurally recursive O(M) merge of two sorted Poly4 lists (kernel-reducible by rfl). -/
+def polyMerge : Poly4 -> Poly4 -> Poly4
+  | [], q => q
+  | (m1, k1) :: r1, q => polyMergeStep m1 k1 r1 (polyMerge r1) q
 
 def polyNeg : Poly4 -> Poly4
   | [] => []
   | (m, k) :: rest => (m, -k) :: polyNeg rest
 
-/-- Linear-time monomial scaling (preserves sorted order without re-sorting!). -/
+/-- Structurally recursive linear-time monomial scaling (preserves lex order). -/
 def polyMulTerm (m : Mon4) (k : Int) : Poly4 -> Poly4
   | [] => []
   | (m', k') :: rest =>
@@ -139,28 +143,24 @@ private theorem monCmp_eq_iff (a b : Mon4) (h : monCmp a b = .eq) : a = b := by
     · contradiction
   · contradiction
 
-private theorem evalPoly4_polyMerge (x0 x1 x2 x3 : Int) (p q : Poly4) :
-    evalPoly4 x0 x1 x2 x3 (polyMerge p q) =
-      evalPoly4 x0 x1 x2 x3 p + evalPoly4 x0 x1 x2 x3 q := by
-  match p, q with
-  | [], q => simp [polyMerge, evalPoly4]
-  | hd :: tl, [] => simp [polyMerge, evalPoly4]
-  | (m1, k1) :: r1, (m2, k2) :: r2 =>
-    unfold polyMerge
+private theorem evalPoly4_polyMergeStep (x0 x1 x2 x3 : Int) (m1 : Mon4) (k1 : Int) (r1 : Poly4)
+    (mergeR1 : Poly4 -> Poly4)
+    (hR1 : ∀ q, evalPoly4 x0 x1 x2 x3 (mergeR1 q) = evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 q) :
+    ∀ q, evalPoly4 x0 x1 x2 x3 (polyMergeStep m1 k1 r1 mergeR1 q) =
+      (k1 * evalMon4 x0 x1 x2 x3 m1 + evalPoly4 x0 x1 x2 x3 r1) + evalPoly4 x0 x1 x2 x3 q
+  | [] => by simp [polyMergeStep, evalPoly4]
+  | (m2, k2) :: r2 => by
+    unfold polyMergeStep
     cases hcmp : monCmp m1 m2
-    · simp only [evalPoly4]
-      rw [evalPoly4_polyMerge x0 x1 x2 x3 r1 ((m2, k2) :: r2)]
-      simp only [evalPoly4]
+    · simp only [evalPoly4, hR1]
       ac_rfl
     · have hm : m1 = m2 := monCmp_eq_iff m1 m2 hcmp
       subst hm
       cases hs : (k1 + k2 == 0)
-      · simp only [evalPoly4]
-        rw [evalPoly4_polyMerge x0 x1 x2 x3 r1 r2, Int.add_mul]
+      · simp only [evalPoly4, hR1, Int.add_mul]
         ac_rfl
       · have hs0 : k1 + k2 = 0 := beq_iff_eq.mp hs
-        rw [evalPoly4_polyMerge x0 x1 x2 x3 r1 r2]
-        simp only [evalPoly4]
+        simp only [evalPoly4, hR1]
         calc
           evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2
               = 0 * evalMon4 x0 x1 x2 x3 m1 + (evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2) := by simp
@@ -169,9 +169,16 @@ private theorem evalPoly4_polyMerge (x0 x1 x2 x3 : Int) (p q : Poly4) :
               (k2 * evalMon4 x0 x1 x2 x3 m1 + evalPoly4 x0 x1 x2 x3 r2) := by
                 rw [Int.add_mul]; ac_rfl
     · simp only [evalPoly4]
-      rw [evalPoly4_polyMerge x0 x1 x2 x3 ((m1, k1) :: r1) r2]
-      simp only [evalPoly4]
+      rw [evalPoly4_polyMergeStep x0 x1 x2 x3 m1 k1 r1 mergeR1 hR1 r2]
       ac_rfl
+
+private theorem evalPoly4_polyMerge (x0 x1 x2 x3 : Int) :
+    ∀ p q, evalPoly4 x0 x1 x2 x3 (polyMerge p q) =
+      evalPoly4 x0 x1 x2 x3 p + evalPoly4 x0 x1 x2 x3 q
+  | [], q => by simp [polyMerge, evalPoly4]
+  | (m1, k1) :: r1, q => by
+    simp only [polyMerge, evalPoly4]
+    exact evalPoly4_polyMergeStep x0 x1 x2 x3 m1 k1 r1 (polyMerge r1) (evalPoly4_polyMerge x0 x1 x2 x3 r1) q
 
 private theorem evalPoly4_polyNeg (x0 x1 x2 x3 : Int) (p : Poly4) :
     evalPoly4 x0 x1 x2 x3 (polyNeg p) = -(evalPoly4 x0 x1 x2 x3 p) := by
@@ -195,7 +202,7 @@ private theorem evalPoly4_polyMulTerm (x0 x1 x2 x3 : Int) (m : Mon4) (k : Int) (
           (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
       rw [hterm]
     · have hp0 : k * k' = 0 := beq_iff_eq.mp hp
-      simp only [evalPoly4, ih, Int.mul_add]
+      simp only [ih, evalPoly4, Int.mul_add]
       have hzero : (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') = 0 := by
         calc
           (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m')
@@ -222,10 +229,10 @@ private theorem evalPoly4_norm4 (x0 x1 x2 x3 : Int) (e : Expr4) :
     · simp [evalPoly4, evalMon4]
     · have hk0 : k = 0 := beq_iff_eq.mp hk
       simp [hk0, evalPoly4]
-  | v0 => simp [norm4, eval4, evalPoly4, evalMon4]
-  | v1 => simp [norm4, eval4, evalPoly4, evalMon4]
-  | v2 => simp [norm4, eval4, evalPoly4, evalMon4]
-  | v3 => simp [norm4, eval4, evalPoly4, evalMon4]
+  | v0 => simp [norm4, eval4, evalPoly4, evalMon4, Int.pow_one]
+  | v1 => simp [norm4, eval4, evalPoly4, evalMon4, Int.pow_one]
+  | v2 => simp [norm4, eval4, evalPoly4, evalMon4, Int.pow_one]
+  | v3 => simp [norm4, eval4, evalPoly4, evalMon4, Int.pow_one]
   | add a b iha ihb => simp [norm4, eval4, evalPoly4_polyMerge, iha, ihb]
   | sub a b iha ihb =>
     simp [norm4, eval4, evalPoly4_polyMerge, evalPoly4_polyNeg, iha, ihb, Int.sub_eq_add_neg]
@@ -251,9 +258,17 @@ infixl:65 " +ₑ " => eAdd
 infixl:65 " -ₑ " => eSub
 infixl:70 " *ₑ " => eMul
 
+private theorem int_sq_nonneg (a : Int) : 0 <= a * a := by
+  cases Int.le_total 0 a with
+  | inl h => exact Int.mul_nonneg h h
+  | inr h =>
+    have hn : 0 <= -a := Int.neg_nonneg_of_nonpos h
+    have hp := Int.mul_nonneg hn hn
+    simpa [Int.neg_mul, Int.mul_neg, Int.neg_neg] using hp
+
 private theorem int_pow_nonneg {a : Int} (ha : 0 <= a) (k : Nat) : 0 <= a ^ k := by
   induction k with
-  | zero => decide
+  | zero => simp [Int.pow_zero]
   | succ m ih =>
     rw [Int.pow_succ]
     exact Int.mul_nonneg ih ha
@@ -272,7 +287,7 @@ def allPosCoeffs : Poly4 -> Bool
 private theorem evalPoly4_nonneg_of_allPos {x0 x1 x2 x3 : Int}
     (h0 : 0 <= x0) (h1 : 0 <= x1) (h2 : 0 <= x2) (h3 : 0 <= x3) :
     ∀ (p : Poly4), allPosCoeffs p = true -> 0 <= evalPoly4 x0 x1 x2 x3 p
-  | [], _ => by decide
+  | [], _ => by simp [evalPoly4]
   | (m, k) :: rest, hp => by
     unfold allPosCoeffs at hp
     have hsplit : decide (0 < k) = true ∧ allPosCoeffs rest = true := Bool.and_eq_true_iff.mp hp
@@ -321,12 +336,11 @@ theorem n2_coincidence_gap_nonneg (c s : Int) :
     have h := reflect_eq4 lhs rhs rfl c s 0 0
     simpa [lhs, rhs, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
   rw [hid]
-  exact Int.mul_nonneg (by decide) (Int.mul_self_nonneg (c * s))
+  exact Int.mul_nonneg (by decide) (int_sq_nonneg (c * s))
 
 /-! ### Part 2: Exact n = 3 Complex Unitary Permanent Identity & Birkhoff Cubic Bound -/
 
 /-- Theorem 2 (Exact 3x3 Polarization Identity):
-    For any complex sums P = pR + i pI and M = mR + i mI,
     |P + M|^2 - |P - M|^2 = 4 (pR mR + pI mI). -/
 theorem polarization_perm_det_diff (pR pI mR mI : Int) :
     ((pR + mR) ^ 2 + (pI + mI) ^ 2) - ((pR - mR) ^ 2 + (pI - mI) ^ 2) =
@@ -345,8 +359,7 @@ def perm3E (m00 m01 m02 m10 m11 m12 m20 m21 m22 : Expr4) : Expr4 :=
   m00 *ₑ m12 *ₑ m21 +ₑ m01 *ₑ m10 *ₑ m22 +ₑ m02 *ₑ m11 *ₑ m20
 
 /-- Theorem 3 (Exact 3x3 Birkhoff Permanent Expansion):
-    For 3 B = J_3 + D (where D has zero row/column sums parametrized by top-left 2x2 block (a,b,c,d)):
-      2 * per(J_3 + D) = 12 + 3 * ||D||_F^2 + 2 * per(D). -/
+    For 3 B = J_3 + D (D zero row/column sums): 2 per(J_3 + D) = 12 + 3 ||D||_F^2 + 2 per(D). -/
 theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
     2 * perm3 (1 + a) (1 + b) (1 - a - b)
               (1 + c) (1 + d) (1 - c - d)
@@ -384,10 +397,10 @@ theorem cubic_norm_extremal_nonneg (a b : Int) :
     a ^ 2 * (a ^ 2 + 3 * b ^ 2) ^ 2 <= 2 * (a ^ 2 + b ^ 2) ^ 3 := by
   have hid := cubic_norm_extremal_identity a b
   have h1 : 0 <= (b ^ 2 - a ^ 2) ^ 2 := by
-    simpa [Int.pow_succ] using Int.mul_self_nonneg (b ^ 2 - a ^ 2)
+    simpa [Int.pow_succ] using int_sq_nonneg (b ^ 2 - a ^ 2)
   have h2 : 0 <= 2 * b ^ 2 + a ^ 2 := by
-    have hb : 0 <= b ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg b
-    have ha : 0 <= a ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg a
+    have hb : 0 <= b ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg b
+    have ha : 0 <= a ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg a
     exact Int.add_nonneg (Int.mul_nonneg (by decide) hb) ha
   have hprod : 0 <= (b ^ 2 - a ^ 2) ^ 2 * (2 * b ^ 2 + a ^ 2) := Int.mul_nonneg h1 h2
   rw [← hid] at hprod
@@ -412,7 +425,7 @@ theorem birkhoff_cubic_stability_margin (R2 S2 : Int) (hbd : R2 <= 2 * S2) :
     let rhs : Expr4 := .c 2 *ₑ eSq .v0 *ₑ (.c 2 *ₑ .v1 -ₑ .v0)
     have h := reflect_eq4 lhs rhs rfl R2 S2 0 0
     simpa [lhs, rhs, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
-  have hR2 : 0 <= R2 ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg R2
+  have hR2 : 0 <= R2 ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg R2
   have hsub : 0 <= 2 * S2 - R2 := Int.sub_nonneg.mpr hbd
   have hpos : 0 <= 2 * R2 ^ 2 * (2 * S2 - R2) :=
     Int.mul_nonneg (Int.mul_nonneg (by decide) hR2) hsub
@@ -475,9 +488,9 @@ def PhomE (a b c d : Expr4) : Expr4 :=
   .c 80 *ₑ e1E a b c d *ₑ e2E a b c d *ₑ e3E a b c d -ₑ
   .c 240 *ₑ eSq (e3E a b c d)
 
+set_option maxHeartbeats 1200000 in
 /-- Theorem 8 (Exact SO(3) Quaternion Coincidence Gap Polynomial):
     per(O^2) - per(O)^2 = 8 * Phom(w^2, x^2, y^2, z^2). -/
-set_option maxHeartbeats 800000 in
 theorem so3_quaternion_gap_identity (w x y z : Int) :
     perm3 ((w ^ 2 + x ^ 2 - y ^ 2 - z ^ 2) ^ 2) ((2 * (x * y - w * z)) ^ 2) ((2 * (x * z + w * y)) ^ 2)
           ((2 * (x * y + w * z)) ^ 2) ((w ^ 2 - x ^ 2 + y ^ 2 - z ^ 2) ^ 2) ((2 * (y * z - w * x)) ^ 2)
@@ -508,8 +521,7 @@ theorem so3_quaternion_gap_identity (w x y z : Int) :
          perm3, perm3E, Phom, PhomE, e1F, e2F, e3F, e4F, e1E, e2E, e3E, e4E,
          eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
 
-/-- The 69 strictly positive integer monomials in R(x, y, z, w) = 2 * Phom(x+y+z+w, x+y+z, x+y, x) - squares,
-    stored directly in canonical lexicographic Poly4 form! -/
+/-- The 69 strictly positive integer monomials in R(x, y, z, w) = 2 * Phom(x+y+z+w, x+y+z, x+y, x) - squares. -/
 def remPolyLit : Poly4 := [
   ((0, 0, 2, 4), 8), ((0, 0, 3, 3), 16), ((0, 0, 4, 2), 8), ((0, 1, 1, 4), 4),
   ((0, 1, 2, 3), 20), ((0, 1, 3, 2), 120), ((0, 1, 4, 1), 160), ((0, 1, 5, 0), 64),
@@ -533,11 +545,8 @@ def remPolyLit : Poly4 := [
 
 private theorem remPolyLit_allPos : allPosCoeffs remPolyLit = true := by decide
 
-/-- Theorem 9 (Exact 5-Square Integer SOS Identity on the Ordered Simplex):
-    For all integers x, y, z, w (ordered a >= b >= c >= d >= 0 via d=x, c=x+y, b=x+y+z, a=x+y+z+w),
-    2 * Phom(a, b, c, d) = 6 x w^3 (w - 4x)^2 + y w^3 (w - 3y)^2 + 3 y w^3 (w - 9x)^2
-                         + 2 z w^3 (w - 3x)^2 + 2 z^2 w^2 (w - 2x)^2 + evalPoly4 x y z w remPolyLit. -/
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 800000 in
+/-- Theorem 9 (Exact 5-Square Integer SOS Identity on the Ordered Simplex). -/
 theorem so3_five_square_sos_identity (x y z w : Int) :
     2 * Phom (x + y + z + w) (x + y + z) (x + y) x =
       6 * x * w ^ 3 * (w - 4 * x) ^ 2 +
@@ -560,12 +569,10 @@ theorem so3_five_square_sos_identity (x y z w : Int) :
 
 private theorem sq_term_nonneg (c : Int) (hc : 0 <= c) (a b : Int) (ha : 0 <= a) (hb : 0 <= b) (d : Int) :
     0 <= c * a * b * d ^ 2 := by
-  have hd : 0 <= d ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg d
+  have hd : 0 <= d ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg d
   exact Int.mul_nonneg (Int.mul_nonneg (Int.mul_nonneg hc ha) hb) hd
 
-/-- Theorem 10 (B_R(3) = 1: Global Non-Negativity of O(3) Coincidence Gap):
-    For all x, y, z, w : Int with 0 <= x, y, z, w,
-    0 <= 2 * Phom(x+y+z+w, x+y+z, x+y, x), proving per(O)^2 <= per(O^2) on all of O(3). -/
+/-- Theorem 10 (B_R(3) = 1: Global Non-Negativity of O(3) Coincidence Gap). -/
 theorem so3_coincidence_gap_nonneg (x y z w : Int)
     (hx : 0 <= x) (hy : 0 <= y) (hz : 0 <= z) (hw : 0 <= w) :
     0 <= 2 * Phom (x + y + z + w) (x + y + z) (x + y) x := by
@@ -597,10 +604,7 @@ private theorem int_mul_pow_eq_zero {a b : Int} {p q : Nat} (hp : 0 < p) (hq : 0
   | inl ha => rw [int_pow_eq_zero hp ha, Int.zero_mul]
   | inr hb => rw [int_pow_eq_zero hq hb, Int.mul_zero]
 
-/-- Theorem 11 (Exact Octahedral Equality Characterization for B_R(3) = 1):
-    If 2 * Phom(x+y+z+w, x+y+z, x+y, x) = 0 with x, y, z, w >= 0,
-    then y = 0 AND z * w = 0 AND x * z = 0 AND x * w = 0
-    (forcing the exact 3 octahedral orbits: (1,0,0,0), (1/2,1/2,0,0), (1/4,1/4,1/4,1/4)). -/
+/-- Theorem 11 (Exact Octahedral Equality Characterization for B_R(3) = 1). -/
 theorem so3_equality_forces_octahedral_orbits (x y z w : Int)
     (hx : 0 <= x) (hy : 0 <= y) (hz : 0 <= z) (hw : 0 <= w)
     (hzero : 2 * Phom (x + y + z + w) (x + y + z) (x + y) x = 0) :
@@ -659,9 +663,7 @@ theorem so3_equality_forces_octahedral_orbits (x y z w : Int)
 
 /-! ### Part 4: Torus Log-Sobolev Cubic Moment Certificate & Boson-Fermion Chasm Minimum -/
 
-/-- Theorem 12 (Exact Rational Cubic Square-Root Upper Bound Certificate at t0 = 3, kappa = 7/108):
-    108 s^6 + 54 s^4 (x^2 - s^2) - 9 s^2 (x^2 - s^2)^2 + (x^2 - s^2)^3 - 108 s^5 x
-    = (x - s)^2 * (x - 2 s)^2 * (x^2 + 6 s x + 11 s^2) >= 0. -/
+/-- Theorem 12 (Exact Rational Cubic Square-Root Upper Bound Certificate at t0 = 3, kappa = 7/108). -/
 theorem cubic_sqrt_upper_bound_identity (x s : Int) :
     108 * s ^ 6 + 54 * s ^ 4 * (x ^ 2 - s ^ 2) - 9 * s ^ 2 * (x ^ 2 - s ^ 2) ^ 2 +
       (x ^ 2 - s ^ 2) ^ 3 - 108 * s ^ 5 * x =
@@ -679,18 +681,16 @@ theorem cubic_sqrt_upper_bound_nonneg (x s : Int) (hx : 0 <= x) (hs : 0 <= s) :
     0 <= 108 * s ^ 6 + 54 * s ^ 4 * (x ^ 2 - s ^ 2) - 9 * s ^ 2 * (x ^ 2 - s ^ 2) ^ 2 +
          (x ^ 2 - s ^ 2) ^ 3 - 108 * s ^ 5 * x := by
   rw [cubic_sqrt_upper_bound_identity x s]
-  have h1 : 0 <= (x - s) ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg (x - s)
-  have h2 : 0 <= (x - 2 * s) ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg (x - 2 * s)
+  have h1 : 0 <= (x - s) ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg (x - s)
+  have h2 : 0 <= (x - 2 * s) ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg (x - 2 * s)
   have h3 : 0 <= x ^ 2 + 6 * s * x + 11 * s ^ 2 := by
-    have hx2 : 0 <= x ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg x
-    have hs2 : 0 <= s ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg s
+    have hx2 : 0 <= x ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg x
+    have hs2 : 0 <= s ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg s
     have hxs : 0 <= 6 * s * x := Int.mul_nonneg (Int.mul_nonneg (by decide) hs) hx
     exact Int.add_nonneg (Int.add_nonneg hx2 hxs) (Int.mul_nonneg (by decide) hs2)
   exact Int.mul_nonneg (Int.mul_nonneg h1 h2) h3
 
-/-- Theorem 13 (Exact Sixth-Moment Skewness Upper Bound E[(Y-1)^3] <= 2 Var(Y)):
-    For any list of scaled probabilities p_j with 0 <= p_j <= S,
-    2 S^3 - 6 S sum(p_j^2) + 4 sum(p_j^3) <= 2 S (S^2 - sum(p_j^2)). -/
+/-- Theorem 13 (Exact Sixth-Moment Skewness Upper Bound E[(Y-1)^3] <= 2 Var(Y)). -/
 def sumSq : List Int -> Int
   | [] => 0
   | p :: ps => p ^ 2 + sumSq ps
@@ -712,7 +712,7 @@ theorem sumCube_le_scale_sumSq (S : Int) (ps : List Int) (h : allInRange S ps) :
     have ih' := ih hrest
     simp only [sumCube, sumSq, Int.mul_add]
     have hterm : p ^ 3 <= S * p ^ 2 := by
-      have hp2 : 0 <= p ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg p
+      have hp2 : 0 <= p ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg p
       have hsub : 0 <= (S - p) * p ^ 2 := Int.mul_nonneg (Int.sub_nonneg.mpr hpS) hp2
       have heq : S * p ^ 2 - p ^ 3 = (S - p) * p ^ 2 := by
         let lhs : Expr4 := .v1 *ₑ eSq .v0 -ₑ ePow .v0 3
@@ -738,9 +738,7 @@ theorem sixth_moment_skewness_bound (S : Int) (ps : List Int) (h : allInRange S 
   rw [← hdiff] at hnn
   exact Int.le_of_sub_nonneg hnn
 
-/-- Theorem 14 (Exact Chasm Objective Minimum at tau = 0):
-    For kappa = p / q with 4 * p^2 <= q^2 and any tau = t / D with 0 <= t, 0 <= D,
-    Phi(tau) - kappa^2 = tau/2 + kappa^2 ((1 - tau)^2 - 1) >= 0. -/
+/-- Theorem 14 (Exact Chasm Objective Minimum at tau = 0). -/
 theorem boson_fermion_chasm_phi_minimum (p q t D : Int)
     (ht : 0 <= t) (hD : 0 <= D) (hk : 4 * p ^ 2 <= q ^ 2) :
     2 * p ^ 2 * D ^ 2 <= q ^ 2 * t * D + 2 * p ^ 2 * (D - t) ^ 2 := by
@@ -752,14 +750,14 @@ theorem boson_fermion_chasm_phi_minimum (p q t D : Int)
     have h := reflect_eq4 lhs rhs rfl p q t D
     simpa [lhs, rhs, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
   have h1 : 0 <= (q ^ 2 - 4 * p ^ 2) * D := Int.mul_nonneg (Int.sub_nonneg.mpr hk) hD
-  have hp2 : 0 <= p ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg p
+  have hp2 : 0 <= p ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg p
   have h2 : 0 <= 2 * p ^ 2 * t := Int.mul_nonneg (Int.mul_nonneg (by decide) hp2) ht
   have hpos : 0 <= t * ((q ^ 2 - 4 * p ^ 2) * D + 2 * p ^ 2 * t) :=
     Int.mul_nonneg ht (Int.add_nonneg h1 h2)
   rw [← hid] at hpos
   exact Int.le_of_sub_nonneg hpos
 
-/-! ### Part 5: Exact Rational Benchmarks, n = 5 Gaussian-Rational Separation, and Sylvester H_16 Bound -/
+/-! ### Part 5: Exact Rational Benchmarks & Direct-Sum Multiplicativity -/
 
 /-- Theorem 15 (Exact Rational Separation & Sylvester H_16 Lower-Bound Certificates). -/
 theorem exact_rational_benchmarks_certificate :
