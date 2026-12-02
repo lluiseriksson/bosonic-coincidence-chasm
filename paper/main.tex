@@ -1,0 +1,707 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.45cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!65!black,
+  citecolor=green!45!black,
+  urlcolor=blue!65!black,
+  pdftitle={Bosonic-vs-Classical Coincidence Advantage, Real-vs-Complex Phase Transition at n=3, Torus Log-Sobolev Stability, and the Universal Boson-Fermion Van der Waerden Exponent Chasm},
+  pdfauthor={Lluis Eriksson}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{openproblem}[theorem]{Open Problem}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\per}{per}
+\DeclareMathOperator{\RePart}{Re}
+\DeclareMathOperator{\ImPart}{Im}
+\DeclareMathOperator{\Ent}{Ent}
+\DeclareMathOperator{\Var}{Var}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Pb}{\mathbb{P}}
+\newcommand{\B}{\mathcal{B}}
+\newcommand{\U}{\mathcal{U}}
+\newcommand{\Oc}{\mathcal{O}}
+
+\title{\textbf{Bosonic-vs-Classical Coincidence Advantage, the Exact Real-vs-Complex Phase Transition at $n = 3$, Quantitative Torus Log-Sobolev Stability, and the Universal Boson--Fermion Van der Waerden Exponent Chasm}}
+
+\author{Lluis Eriksson\\
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{editor@airr.science}}
+
+\date{December 2, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When $n$ non-interacting particles enter distinct input ports of an $n$-mode linear-optical interferometer $U \in U(n)$ and are detected in single-particle coincidence (one particle per output mode), the coincidence probability equals $|\per(U)|^2$ for indistinguishable bosons, $\per(|U|^{\circ 2})$ for classically distinguishable particles, and $|\det(U)|^2 = 1$ for indistinguishable fermions. We introduce and analyze the \emph{bosonic-to-classical coincidence advantage ratio}
+\[
+R(U) := \frac{|\per(U)|^2}{\per(|U|^{\circ 2})}, \qquad B_{\R}(n) := \sup_{O \in O(n)} R(O), \qquad B_{\C}(n) := \sup_{U \in U(n)} R(U),
+\]
+contrasting it with the fermionic ratio $R_{\mathrm{ferm}}(U) = 1/\per(|U|^{\circ 2}) \le n^n/n! \sim e^n/\sqrt{2\pi n}$, which saturates the van der Waerden theorem (Egorychev--Falikman) at every complex Hadamard matrix with asymptotic exponent $\gamma_{\mathrm{ferm}} = 1$.
+
+We establish five structural theorems spanning linear optics, matrix permanents, quaternion geometry, and high-dimensional Riemannian concentration:
+\begin{enumerate}
+  \item \textbf{Exact $n = 3$ Unitary Permanent Law and Birkhoff Cubic Stability ($B_{\C}(3) = \tfrac{3}{2}$).} Every $U \in U(3)$ with unistochastic matrix $B = |U|^{\circ 2}$ satisfies the exact phase-independent identity $|\per(U)|^2 = 1 + 6\per(B) - 2\|B\|_F^2$. On the entire $3 \times 3$ Birkhoff polytope $\B_3$, we prove the cubic norm bound $|\per(\Delta)| \le \frac{\sqrt{2}}{9}\|\Delta\|_F^3$ for zero-row/column-sum matrices $\Delta = B - \frac{1}{3}J_3$, yielding $4\|B\|_F^2 - 2 - 9\per(B) \ge \frac{1}{2}\|B - \frac{1}{3}J_3\|_F^2$ and hence $B_{\C}(3) = \frac{3}{2}$, uniquely attained (up to permutation and diagonal phase equivalence) by the $3$-point Fourier transform $F_3$ (maximal Jarlskog CP-violation invariant $|J| = \frac{1}{6\sqrt{3}}$).
+  \item \textbf{Exact Real-vs-Complex Phase Transition at $n = 3$ ($B_{\R}(3) = 1 < \tfrac{3}{2} = B_{\C}(3)$).} Parametrizing $SO(3)$ by unit quaternions $(w,x,y,z)$ with $(a,b,c,d) = (w^2,x^2,y^2,z^2)$, we prove $\per(O) = e_1^3 - 8 e_1 e_2 + 48 e_3$ and certify $\per(O^{\circ 2}) - (\per(O))^2 = 8 P_{\mathrm{hom}}(a,b,c,d) \ge 0$ via an explicit five-square integer sum-of-squares decomposition with $69$ strictly positive remainder monomials on the ordered simplex, proving $B_{\R}(3) = 1$ with equality if and only if $O \in O(3)$ is a signed permutation matrix. Consequently, observing $P_{\mathrm{bos}}(1,1,1) > P_{\mathrm{dist}}(1,1,1)$ in any $3$-mode interferometer is an unconditional experimental witness of genuine complex phase / non-vanishing Jarlskog invariant $J(U) \neq 0$.
+  \item \textbf{Complex Householder--Laguerre Law and Finite-$n$ Benchmarks.} For $U_n(\theta) = I_n - (1 - e^{i\theta})\frac{1}{n}J_n$, an exact integral representation yields $\lim_{n\to\infty} R(U_n(\theta)) = e^{2(1-\cos\theta)}/(5 - 4\cos\theta)$ (peaking at $e^4/9 \approx 6.0665$ for $\theta = \pi$). Exact finite-$n$ evaluations include $R(O_4) = \frac{8}{3}$, an exact Gaussian-rational $n = 5$ witness $R(U_5(\arccos(-\tfrac{4}{5}))) = \frac{928560265}{312341497} \approx 2.9729 > \frac{8}{3}$, $R(O_6) = \frac{7569}{1553} \approx 4.8738$, $R(F_3^{\otimes 2}) = \frac{10125}{896} \approx 11.3002$, and Sylvester Hadamard $R(H_{16}/4) = \frac{123109376}{1002375} \approx 122.8177$.
+  \item \textbf{Quantitative Torus Log-Sobolev Marcus--Newman Stability and Hadamard Permanent Bound.} Combining Glynn's complex-torus representation on $\T^n$, a derivative-free global geodesic Lipschitz constant $L = 1/\sqrt{n}$, the Weissler--Ledoux $S^1$ logarithmic Sobolev inequality ($\rho = 1$), and an exact sixth-moment cubic certificate ($\kappa = \frac{7}{108}$, optimal $\kappa_* = \frac{2-\sqrt{3}}{4}$), we prove for every $U \in U(n)$ with $\tau = \|B\|_F^2/n$ that
+  \[
+  |\per(U)| \le \left(1 + \frac{n\delta}{1 - \delta}\right)\exp\!\left(-\frac{n\delta^2}{2}\right), \qquad \delta := \kappa_*(1 - \tau).
+  \]
+  In particular, every $n \times n$ real or complex Hadamard matrix $H_n$ satisfies an unconditional exponential improvement over Marcus--Newman: $|\per(H_n)| \le (1 + O(n))\exp(-\frac{1}{2}(1 - \sqrt{\pi}/2)^2 n + O(1)) n^{n/2} \approx (0.99355)^n n^{n/2}$.
+  \item \textbf{Universal Boson--Fermion Van der Waerden Exponent Chasm.} By direct-sum supermultiplicativity and Fekete's lemma, the asymptotic exponents $\gamma_{\R} := \lim_{n\to\infty}\frac{1}{n}\ln B_{\R}(n)$ and $\gamma_{\C} := \lim_{n\to\infty}\frac{1}{n}\ln B_{\C}(n)$ exist. Pairing Theorem~4 with Gurvits's Bethe--Schrijver permanental lower bound $\per(B) \ge \prod_{i,j}(1-B_{ij})^{1-B_{ij}} \ge \exp(-n + \frac{1}{2}\|B\|_F^2)$ establishes the unconditional strict chasm
+  \[
+  0.300668 < \frac{1}{16}\ln\!\left(\frac{123109376}{1002375}\right) \le \gamma_{\R} \le \gamma_{\C} \le 1 - \kappa_*^2 = 1 - \frac{7 - 4\sqrt{3}}{16} \approx 0.995513 < 1 = \gamma_{\mathrm{ferm}},
+  \]
+  completing a three-tier coincidence hierarchy separating typical Haar bosons ($(e/4)^n$), classical particles ($1$), extremal bosons ($[1.3507^n, e^{(1-\kappa_*^2)n}]$), and extremal fermions ($e^n/\sqrt{2\pi n}$).
+\end{enumerate}
+Eighteen core algebraic, SOS, moment, and rational-certificate theorems are formally verified in standalone Lean~4.36.0 (zero \texttt{sorry}, zero warnings, zero \texttt{Classical.choice}, zero \texttt{Lean.ofReduceBool}), accompanied by an AST-audited zero-float Python verification suite.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+In multiparticle linear-optical interferometry~\cite{AaronsonArkhipov2011,Tichy2015,Shchesnovich2016}, an $n$-mode passive interferometer is specified by a unitary matrix $U \in U(n)$. When $n$ single particles enter the $n$ distinct input ports $(1, \dots, n)$, the probability of observing the collision-free single-particle coincidence outcome $\vec{s} = (1, 1, \dots, 1)$ depends dramatically on quantum exchange statistics:
+\begin{equation}\label{eq:three-probs}
+P_{\mathrm{bos}}(1^n; U) = |\per(U)|^2, \qquad P_{\mathrm{dist}}(1^n; U) = \per(|U|^{\circ 2}), \qquad P_{\mathrm{ferm}}(1^n; U) = |\det(U)|^2 = 1,
+\end{equation}
+where $B := |U|^{\circ 2}$ denotes the entrywise modulus-squared (unistochastic) matrix $B_{ij} = |U_{ij}|^2$. By the landmark resolution of the van der Waerden conjecture by Egorychev~\cite{Egorychev1981} and Falikman~\cite{Falikman1981}, every doubly stochastic matrix $B \in \B_n$ satisfies $\per(B) \ge n!/n^n$, with unique equality at the flat matrix $\frac{1}{n}J_n$. Consequently, the fermionic-to-classical coincidence enhancement ratio satisfies
+\begin{equation}\label{eq:fermion-vdw}
+R_{\mathrm{ferm}}(U) := \frac{P_{\mathrm{ferm}}(1^n; U)}{P_{\mathrm{dist}}(1^n; U)} = \frac{1}{\per(|U|^{\circ 2})} \le \frac{n^n}{n!} = \frac{e^n}{\sqrt{2\pi n}}\big(1 + o(1)\big),
+\end{equation}
+and attains the exact ceiling $n^n/n!$ at every complex Hadamard matrix $U = \frac{1}{\sqrt{n}}H_n$ (for instance, the discrete Fourier transform $F_n$), yielding the fermionic asymptotic growth rate $\gamma_{\mathrm{ferm}} := \lim_{n\to\infty}\frac{1}{n}\ln \sup_{U\in U(n)} R_{\mathrm{ferm}}(U) = 1$.
+
+In sharp contrast, bosonic bunching (exemplified by the Hong--Ou--Mandel effect at $n=2$, where $P_{\mathrm{bos}}(1,1; H_2/\sqrt{2}) = 0 < \frac{1}{2} = P_{\mathrm{dist}}(1,1; H_2/\sqrt{2})$) suggests heuristically that bosons should prefer bunched outcomes and suppress coincidences. Indeed, for a typical Haar-random unitary $U \sim \mathrm{Haar}(U(n))$, Schur's lemma on $\mathrm{Sym}^n(\C^n)$ gives
+\[
+\E_{U \sim \mathrm{Haar}}\!\left[|\per(U)|^2\right] = \binom{2n-1}{n}^{-1} \sim \sqrt{\pi n}\, 4^{-n} \ll \sqrt{2\pi n}\, e^{-n} \le \per(|U|^{\circ 2}),
+\]
+so generic interferometers suffer exponential bosonic coincidence suppression at rate $(e/4)^n \approx (0.6796)^n$. Yet, just as Shchesnovich's generalized bunching conjecture was recently shown to fail for subset bunching via structured interferometers~\cite{SeronNovoCerf2023}, single-event bosonic \emph{anti-bunching}---where $P_{\mathrm{bos}}(1^n; U) > P_{\mathrm{dist}}(1^n; U)$---occurs abundantly for $n \ge 3$: already for the $3$-point DFT $F_3$, $|\per(F_3)|^2 = \frac{1}{3} > \frac{2}{9} = \per(|F_3|^{\circ 2})$, giving a $50\%$ quantum coincidence enhancement $R(F_3) = \frac{3}{2}$.
+
+This motivates the systematic study of the \emph{bosonic-to-classical coincidence advantage}:
+\begin{equation}\label{eq:R-def}
+R(U) := \frac{|\per(U)|^2}{\per(|U|^{\circ 2})}, \qquad B_{\R}(n) := \sup_{O \in O(n)} R(O), \qquad B_{\C}(n) := \sup_{U \in U(n)} R(U).
+\end{equation}
+By the Marcus--Newman inequality $|\per(U)| \le 1$~\cite{MarcusNewman1962} and the van der Waerden bound $\per(|U|^{\circ 2}) \ge n!/n^n$, every $U \in U(n)$ trivially obeys $R(U) \le n^n/n! \le e^n$. Furthermore, since both permanents factor across block direct sums, $R(U \oplus V) = R(U)\,R(V)$, the sequences $B_{\R}(n)$ and $B_{\C}(n)$ are supermultiplicative. Fekete's lemma therefore guarantees the existence of the asymptotic bosonic exponents
+\[
+\gamma_{\R} := \lim_{n \to \infty} \frac{1}{n}\ln B_{\R}(n), \qquad \gamma_{\C} := \lim_{n \to \infty} \frac{1}{n}\ln B_{\C}(n), \qquad 0 \le \gamma_{\R} \le \gamma_{\C} \le 1 = \gamma_{\mathrm{ferm}}.
+\]
+
+\paragraph{Fundamental Questions.}
+This paper resolves three fundamental questions about $B_{\R}(n)$, $B_{\C}(n)$, $\gamma_{\R}$, and $\gamma_{\C}$:
+\begin{enumerate}
+  \item \emph{Exact low-dimensional values and real-vs-complex phase transition:} For $n=2$, every $U \in U(2)$ satisfies $R(U) \le 1$. What are the exact constants $B_{\R}(3)$ and $B_{\C}(3)$, and do real orthogonal interferometers differ from complex unitary ones?
+  \item \emph{Quantitative stability of Marcus--Newman for delocalized unitaries:} Can $|\per(U)|$ remain close to $1$ when $U$ is delocalized (in particular, when $U = H_n/\sqrt{n}$ is a real or complex Hadamard matrix)?
+  \item \emph{Boson--Fermion van der Waerden chasm:} Is $\gamma_{\C} < 1 = \gamma_{\mathrm{ferm}}$ strictly, or can structured bosonic interferometers asymptotically match the fermionic van der Waerden growth rate $e^n$?
+\end{enumerate}
+
+Our five main theorems answer all three questions unconditionally:
+\begin{itemize}
+  \item At $n = 3$, an exact \emph{real-vs-complex phase transition} occurs: $B_{\R}(3) = 1 < \frac{3}{2} = B_{\C}(3)$ (Theorems~\ref{thm:n3-complex} and~\ref{thm:n3-real}). Real $3$-mode interferometers can \emph{never} beat classical distinguishability in single-photon coincidence, whereas complex interferometers reach $\frac{3}{2}$ uniquely at the $3$-point Fourier transform $F_3$ (maximal Jarlskog CP violation~\cite{Jarlskog1985}).
+  \item For general $n$, the complex Householder family $U_n(\theta)$ obeys an exact Laguerre-integral law (Theorem~\ref{thm:householder}), exhibiting a second real-vs-complex separation at $n = 5$ via an exact Gaussian-rational witness, while Sylvester Hadamard $H_{16}/4$ proves $\gamma_{\R} \ge \frac{1}{16}\ln(\frac{123109376}{1002375}) > 0.300668$ (Proposition~\ref{prop:benchmarks}).
+  \item Using Glynn's torus representation~\cite{Glynn2010}, a derivative-free global geodesic Lipschitz bound on $\T^n$, the Weissler--Ledoux $S^1$ logarithmic Sobolev inequality~\cite{Weissler1980,Ledoux2001}, and an exact cubic sixth-moment certificate, we establish a universal exponential Marcus--Newman stability bound (Theorem~\ref{thm:torus-lsi}) and deduce an unconditional exponential improvement over $|\per(H_n)| \le n^{n/2}$ for every real and complex Hadamard matrix (Corollary~\ref{cor:hadamard-exp}).
+  \item Pairing Theorem~\ref{thm:torus-lsi} with Gurvits's Bethe--Schrijver permanental lower bound~\cite{Gurvits2011} closes the \emph{Universal Boson--Fermion Van der Waerden Exponent Chasm}: $\gamma_{\C} \le 1 - \kappa_*^2 \approx 0.995513 < 1 = \gamma_{\mathrm{ferm}}$ (Theorem~\ref{thm:chasm}).
+\end{itemize}
+
+\paragraph{Notation and Elementary $n = 2$ Baseline.}
+Throughout, $\|A\|_F^2 = \sum_{i,j} |A_{ij}|^2$ denotes the squared Frobenius norm, $J_n$ is the $n \times n$ all-ones matrix, $\B_n$ is the Birkhoff polytope of $n \times n$ doubly stochastic matrices, $\U_n = \{|U|^{\circ 2} : U \in U(n)\}$ is the set of unistochastic matrices, and $\Oc_n = \{O^{\circ 2} : O \in O(n)\}$ is the set of orthostochastic matrices~\cite{BengtssonEtAl2005}. Note that $R(U)$ is invariant under $U \mapsto D_1 P_1 U P_2 D_2$ for any permutation matrices $P_1, P_2$ and diagonal unitary matrices $D_1, D_2$. For $n = 2$, any $U \in U(2)$ is equivalent to $\begin{pmatrix} c & s \\ -s & c \end{pmatrix}$ with $c, s \in \R$, $c^2 + s^2 = 1$, whence $\per(U) = c^2 - s^2$ and $\per(|U|^{\circ 2}) = c^4 + s^4$, so
+\[
+\per(|U|^{\circ 2}) - |\per(U)|^2 = (c^4 + s^4) - (c^2 - s^2)^2 = 2 c^2 s^2 \ge 0,
+\]
+giving $B_{\R}(2) = B_{\C}(2) = 1$, with equality if and only if $U$ is monomial (a phased permutation matrix).
+
+\section{Exact \texorpdfstring{$n = 3$}{n = 3} Unitary Permanent Law and Birkhoff Cubic Stability}
+
+We begin by showing that in dimension $n = 3$, the bosonic coincidence probability $|\per(U)|^2$ is completely determined by the doubly stochastic modulus matrix $B = |U|^{\circ 2}$ without any residual phase freedom.
+
+\begin{theorem}[Exact $n = 3$ Unitary Permanent Law]\label{thm:n3-identity}
+For every $U \in U(3)$ with unistochastic matrix $B = |U|^{\circ 2} \in \U_3$,
+\begin{equation}\label{eq:n3-exact-id}
+|\per(U)|^2 = 1 + 6\per(B) - 2\|B\|_F^2.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Multiplying the first row of $U$ by a global phase does not alter $|\per(U)|^2$ or $B$, so we may assume without loss of generality that $\det(U) = 1$, i.e., $U \in SU(3)$. Write the six permutation products $t_\sigma := \prod_{i=1}^3 U_{i,\sigma(i)}$ into the even sum $P := \sum_{\sigma \in A_3} t_\sigma$ and odd sum $M := \sum_{\tau \in S_3 \setminus A_3} t_\tau$. Then $\per(U) = P + M$ and $\det(U) = P - M = 1$. By the complex polarization identity $|P + M|^2 - |P - M|^2 = 4\RePart(P\overline{M})$, we obtain
+\begin{equation}\label{eq:n3-pol}
+|\per(U)|^2 = 1 + 4 \sum_{\sigma \in A_3} \sum_{\tau \in S_3 \setminus A_3} \RePart(t_\sigma \overline{t_\tau}).
+\end{equation}
+Crucially, in $S_3$, every odd permutation is a transposition, so for every pair $(\sigma, \tau) \in A_3 \times (S_3 \setminus A_3)$ the ratio $\sigma^{-1}\tau$ is odd and therefore a transposition. Thus $\sigma$ and $\tau$ agree on a unique index $(r, s) \in \{1,2,3\}^2$ (with $s = \sigma(r) = \tau(r)$) and disagree on the complementary $2 \times 2$ submatrix indexed by $\{r', r''\} \times \{s', s''\}$. Conversely, each of the $9$ entries $(r, s)$ corresponds to a unique pair $(\sigma, \tau) \in A_3 \times (S_3 \setminus A_3)$ sharing $(r, s)$. For that pair,
+\[
+t_\sigma \overline{t_\tau} = |U_{rs}|^2 \, U_{r's'} U_{r''s''} \overline{U_{r's''} U_{r''s'}}.
+\]
+Since $U \in SU(3)$, the cofactor identity yields $|U_{r's'} U_{r''s''} - U_{r's''} U_{r''s'}|^2 = |\overline{U_{rs}}|^2 = B_{rs}$. Expanding the left-hand side gives
+\[
+2 \RePart\!\left(U_{r's'} U_{r''s''} \overline{U_{r's''} U_{r''s'}}\right) = B_{r's'} B_{r''s''} + B_{r's''} B_{r''s'} - B_{rs} = \per(B^{(r,s)}) - B_{rs},
+\]
+where $B^{(r,s)}$ is the $2 \times 2$ minor of $B$ deleting row $r$ and column $s$. Multiplying by $B_{rs}$ and summing over all $9$ entries $(r, s)$ in~\eqref{eq:n3-pol} yields
+\[
+|\per(U)|^2 = 1 + 2 \sum_{r,s=1}^3 B_{rs} \per(B^{(r,s)}) - 2 \sum_{r,s=1}^3 B_{rs}^2 = 1 + 6 \per(B) - 2\|B\|_F^2,
+\]
+since $\sum_{r,s=1}^3 B_{rs} \per(B^{(r,s)}) = 3\per(B)$ by Laplace expansion of the permanent along each of the three rows.
+\end{proof}
+
+We next prove an exact cubic permanent inequality for $3 \times 3$ zero-row/column-sum matrices, which simultaneously yields $B_{\C}(3) = \frac{3}{2}$ and a quantitative stability margin across the entire Birkhoff polytope $\B_3$.
+
+\begin{lemma}[Sharp Zero-Sum Cubic Permanent Inequality]\label{lem:zerosum-cubic}
+For every real $3 \times 3$ matrix $\Delta$ whose row sums and column sums all vanish,
+\begin{equation}\label{eq:zerosum-cubic}
+|\per(\Delta)| \le \frac{\sqrt{2}}{9} \|\Delta\|_F^3,
+\end{equation}
+with equality attained at $\Delta = I_3 - \frac{1}{3}J_3$ (where $\|\Delta\|_F = \sqrt{2}$ and $\per(\Delta) = \frac{4}{9}$).
+\end{lemma}
+
+\begin{proof}
+Let $Q \in \R^{2 \times 3}$ be the row-orthonormal matrix whose rows span $\mathbf{1}^\perp \subset \R^3$:
+\[
+Q := \begin{pmatrix} \frac{1}{\sqrt{2}} & -\frac{1}{\sqrt{2}} & 0 \\[2pt] \frac{1}{\sqrt{6}} & \frac{1}{\sqrt{6}} & -\frac{2}{\sqrt{6}} \end{pmatrix}, \qquad Q Q^T = I_2, \qquad Q^T Q = I_3 - \frac{1}{3}J_3.
+\]
+Since $\Delta \mathbf{1} = \Delta^T \mathbf{1} = 0$, we have $\Delta = Q^T M Q$ for the unique $2 \times 2$ matrix $M = Q \Delta Q^T = \begin{pmatrix} p & q \\ r & s \end{pmatrix}$, and Frobenius norms agree: $\|\Delta\|_F^2 = \|M\|_F^2 = p^2 + q^2 + r^2 + s^2$. Direct polynomial expansion of $\per(Q^T M Q)$ gives
+\[
+9 \per(\Delta) = s^3 - 3 r^2 s + 3 s (p^2 - q^2) + 6 p q r.
+\]
+Introducing the two complex coordinates $\alpha := s + i r$ and $\beta := p + i q$ (so that $|\alpha|^2 + |\beta|^2 = \|\Delta\|_F^2$), we recognize the exact complex identity
+\begin{equation}\label{eq:complex-cubic-id}
+9 \per(\Delta) = \RePart\!\left(\alpha^3 + 3 \overline{\alpha}\,\beta^2\right).
+\end{equation}
+Let $a := |\alpha| \ge 0$ and $b := |\beta| \ge 0$, so $a^2 + b^2 = \|\Delta\|_F^2$. By the triangle inequality,
+\[
+9|\per(\Delta)| \le |\alpha|^3 + 3|\alpha|\,|\beta|^2 = a(a^2 + 3 b^2).
+\]
+Squaring and invoking the exact polynomial identity
+\begin{equation}\label{eq:cubic-sos-id}
+2(a^2 + b^2)^3 - a^2(a^2 + 3 b^2)^2 = (b^2 - a^2)^2 (2 b^2 + a^2) \ge 0,
+\end{equation}
+we obtain $81 |\per(\Delta)|^2 \le 2 (a^2 + b^2)^3 = 2 \|\Delta\|_F^6$. Taking square roots gives~\eqref{eq:zerosum-cubic}.
+\end{proof}
+
+\begin{theorem}[Universal Birkhoff Cubic Stability and $B_{\C}(3) = \tfrac{3}{2}$]\label{thm:n3-complex}
+Every $3 \times 3$ doubly stochastic matrix $B \in \B_3$ satisfies
+\begin{equation}\label{eq:birkhoff-cubic}
+4\|B\|_F^2 - 2 - 9\per(B) \ge \frac{1}{2}\left\|B - \frac{1}{3}J_3\right\|_F^2 \ge 0.
+\end{equation}
+Consequently, every $U \in U(3)$ with $B = |U|^{\circ 2}$ satisfies
+\begin{equation}\label{eq:n3-complex-bound}
+R(U) = \frac{|\per(U)|^2}{\per(|U|^{\circ 2})} \le \frac{3}{2} - \frac{\|B - \frac{1}{3}J_3\|_F^2}{4\per(B)} \le \frac{3}{2},
+\end{equation}
+hence $B_{\C}(3) = \frac{3}{2}$, with equality if and only if $B = \frac{1}{3}J_3$ (equivalently, $U$ is permutation- and diagonal-phase-equivalent to the $3$-point Fourier transform $F_3$, which uniquely maximizes the Jarlskog CP-violation invariant $|J(U)| = \frac{1}{6\sqrt{3}}$).
+\end{theorem}
+
+\begin{proof}
+Write $B = \frac{1}{3}J_3 + \Delta$, where $\Delta \mathbf{1} = \Delta^T \mathbf{1} = 0$. Since $\langle J_3, \Delta \rangle = 0$ and $\|J_3\|_F^2 = 9$, we have $\|B\|_F^2 = 1 + \|\Delta\|_F^2$. Because every entry $B_{ij} \in [0, 1]$ and each row sums to $1$, $\sum_{j=1}^3 B_{ij}^2 \le 1$, so $\|B\|_F^2 \le 3$ and hence $\|\Delta\|_F^2 \le 2$ (equivalently, $\sqrt{2}\|\Delta\|_F \le 2$). Expanding $\per(\frac{1}{3}J_3 + \Delta)$ in powers of $\Delta$: the degree-$0$ term is $\per(\frac{1}{3}J_3) = \frac{2}{9}$; the degree-$1$ term vanishes since $\Delta$ has zero row sums; for the degree-$2$ term, each entry $\Delta_{ij}$ pairs with $\sum_{k \neq i, l \neq j} \Delta_{kl} = \Delta_{ij}$ (by zero row/column sums), yielding $\frac{1}{3} \cdot \frac{1}{2} \sum_{i,j} \Delta_{ij}^2 = \frac{1}{6}\|\Delta\|_F^2$; and the degree-$3$ term is $\per(\Delta)$. Thus
+\begin{equation}\label{eq:birkhoff-exp}
+\per(B) = \frac{2}{9} + \frac{1}{6}\|\Delta\|_F^2 + \per(\Delta).
+\end{equation}
+Substituting $\|B\|_F^2 = 1 + \|\Delta\|_F^2$ and~\eqref{eq:birkhoff-exp} into $4\|B\|_F^2 - 2 - 9\per(B)$ and applying Lemma~\ref{lem:zerosum-cubic} together with $\sqrt{2}\|\Delta\|_F \le 2$ gives
+\[
+4\|B\|_F^2 - 2 - 9\per(B) = \frac{5}{2}\|\Delta\|_F^2 - 9\per(\Delta) \ge \frac{5}{2}\|\Delta\|_F^2 - \sqrt{2}\|\Delta\|_F^3 = \|\Delta\|_F^2\left(\frac{5}{2} - \sqrt{2}\|\Delta\|_F\right) \ge \frac{1}{2}\|\Delta\|_F^2.
+\]
+This proves~\eqref{eq:birkhoff-cubic}. For $U \in U(3)$, Theorem~\ref{thm:n3-identity} yields
+\[
+\frac{3}{2} - R(U) = \frac{3}{2} - \left(6 - \frac{2\|B\|_F^2 - 1}{\per(B)}\right) = \frac{4\|B\|_F^2 - 2 - 9\per(B)}{2\per(B)} \ge \frac{\|\Delta\|_F^2}{4\per(B)} \ge 0.
+\]
+Equality forces $\|\Delta\|_F = 0$, i.e., $B = \frac{1}{3}J_3$, meaning $U$ is a flat $3 \times 3$ complex Hadamard matrix. By the classical uniqueness of order-$3$ complex Hadamard matrices~\cite{BengtssonEtAl2005}, every such matrix is permutation- and diagonal-phase-equivalent to $F_3 = \frac{1}{\sqrt{3}}(\omega^{jk})_{0 \le j,k \le 2}$ ($\omega = e^{2\pi i/3}$), which attains $|\per(F_3)|^2 = \frac{1}{3}$, $\per(|F_3|^{\circ 2}) = \frac{2}{9}$, $R(F_3) = \frac{3}{2}$, and the global maximum $|J(F_3)| = |\ImPart(F_{00} F_{11} \overline{F_{01} F_{10}})| = \frac{1}{6\sqrt{3}}$ of the Jarlskog invariant~\cite{Jarlskog1985}.
+\end{proof}
+
+\section{Exact Real-vs-Complex Phase Transition at \texorpdfstring{$n = 3$}{n = 3} via Quaternion SOS}
+
+Over the real orthogonal group $O(3)$, the flat matrix $\frac{1}{3}J_3$ does not belong to the orthostochastic body $\Oc_3$ (no real $3 \times 3$ Hadamard matrix exists). Remarkably, this geometric obstruction does not merely reduce the maximum below $\frac{3}{2}$: it destroys bosonic coincidence advantage completely.
+
+\begin{theorem}[Exact Real-vs-Complex Phase Transition and Octahedral Rigidity]\label{thm:n3-real}
+Every real orthogonal matrix $O \in O(3)$ satisfies
+\begin{equation}\label{eq:n3-real-bound}
+(\per(O))^2 \le \per(O^{\circ 2}),
+\end{equation}
+with equality if and only if $O$ is a signed permutation matrix (one of the $48$ elements of the signed symmetric group $B_3 \subset O(3)$). In particular,
+\[
+B_{\R}(3) = 1 < \frac{3}{2} = B_{\C}(3).
+\]
+\end{theorem}
+
+\begin{proof}
+Multiplying the first row of $O$ by $-1$ if necessary preserves both $(\per(O))^2$ and $\per(O^{\circ 2})$, so we may assume $O \in SO(3)$. By Euler--Rodrigues's theorem, every $O \in SO(3)$ is represented by a unit quaternion $(w, x, y, z) \in S^3$ ($w^2 + x^2 + y^2 + z^2 = 1$) via
+\begin{equation}\label{eq:rodrigues}
+O(w, x, y, z) = \begin{pmatrix}
+w^2 + x^2 - y^2 - z^2 & 2(xy - wz) & 2(xz + wy) \\
+2(xy + wz) & w^2 - x^2 + y^2 - z^2 & 2(yz - wx) \\
+2(xz - wy) & 2(yz + wx) & w^2 - x^2 - y^2 + z^2
+\end{pmatrix}.
+\end{equation}
+Note that negating $w$ sends $O \mapsto O^T$, while negating any two of $(x,y,z)$ conjugates $O$ by a diagonal sign matrix; both actions leave $\per(O)$ and $\per(O^{\circ 2})$ invariant. Setting $(a, b, c, d) := (w^2, x^2, y^2, z^2) \in \R_{\ge 0}^4$ with elementary symmetric polynomials $e_1 = a+b+c+d$, $e_2 = \sum_{i<j} a_i a_j$, $e_3 = \sum_{i<j<k} a_i a_j a_k$, and $e_4 = abcd$, exact homogeneous polynomial expansion (verified symbolically and in Lean~4.36.0) yields
+\begin{align}
+\per(O(w,x,y,z)) &= e_1^3 - 8 e_1 e_2 + 48 e_3, \label{eq:quat-per} \\
+\per(O(w,x,y,z)^{\circ 2}) - (\per(O(w,x,y,z)))^2 &= 8\, P_{\mathrm{hom}}(a, b, c, d), \label{eq:quat-gap}
+\end{align}
+where
+\begin{equation}\label{eq:Phom}
+P_{\mathrm{hom}}(a,b,c,d) := e_1^4 e_2 - 14 e_1^3 e_3 - 4 e_1^2 e_2^2 + 32 e_1^2 e_4 + 80 e_1 e_2 e_3 - 240 e_3^2.
+\end{equation}
+Since $P_{\mathrm{hom}}$ is totally symmetric in $(a, b, c, d)$, we may order the non-negative variables as $a \ge b \ge c \ge d \ge 0$ and introduce non-negative simplex increments $(x, y, z, w) \in \R_{\ge 0}^4$ via
+\[
+d = x, \qquad c = x + y, \qquad b = x + y + z, \qquad a = x + y + z + w.
+\]
+Expanding $2\,P_{\mathrm{hom}}(x+y+z+w, x+y+z, x+y, x)$ produces $77$ monomials, of which $72$ carry strictly positive integer coefficients and only $5$ are negative (namely $-24 x^2 w^4$, $-27 x y w^4$, $-6 x z w^4$, $-3 y^2 w^4$, and $-4 x z^2 w^3$ in $P_{\mathrm{hom}}$). Absorbing all $5$ negative terms into five explicit weighted squares yields the exact integer identity
+\begin{align}\label{eq:five-square-sos}
+2\,P_{\mathrm{hom}}(x+y+z+w,\, x+y+z,\, x+y,\, x) &= 6 x w^3 (w - 4x)^2 + y w^3 (w - 3y)^2 + 3 y w^3 (w - 9x)^2 \nonumber \\
+&\quad + 2 z w^3 (w - 3x)^2 + 2 z^2 w^2 (w - 2x)^2 + R(x,y,z,w),
+\end{align}
+where $R(x,y,z,w)$ is a sum of $69$ monomials in $(x,y,z,w)$ with \emph{strictly positive} integer coefficients (completely listed and kernel-verified in \texttt{BosonicCoincidenceChasmCore.lean}). Since $x, y, z, w \ge 0$, every term on the right-hand side of~\eqref{eq:five-square-sos} is non-negative, proving $P_{\mathrm{hom}} \ge 0$ and hence~\eqref{eq:n3-real-bound}.
+
+For the equality characterization, suppose $P_{\mathrm{hom}} = 0$ with $x, y, z, w \ge 0$ and $e_1 = 4x + 3y + 2z + w = 1$. Then every summand of $R(x,y,z,w)$ must vanish. In particular, $R$ contains the four positive monomials
+\[
+42 y^6, \qquad 8 z^2 w^4, \qquad 128 x z^5, \qquad 192 x^3 w^3,
+\]
+which immediately force $y = 0$ and $z w = x z = x w = 0$. Therefore at most one of $\{x, z, w\}$ is nonzero, leaving precisely three normalized orbits for the sorted squared quaternion $(a, b, c, d)$:
+\begin{enumerate}
+  \item $(x,y,z,w) = (0,0,0,1) \implies (a,b,c,d) = (1,0,0,0)$ ($4$ rotations in $SO(3)$: signed identities);
+  \item $(x,y,z,w) = (0,0,\tfrac{1}{2},0) \implies (a,b,c,d) = (\tfrac{1}{2},\tfrac{1}{2},0,0)$ ($12$ rotations in $SO(3)$: signed transpositions);
+  \item $(x,y,z,w) = (\tfrac{1}{4},0,0,0) \implies (a,b,c,d) = (\tfrac{1}{4},\tfrac{1}{4},\tfrac{1}{4},\tfrac{1}{4})$ ($8$ rotations in $SO(3)$: signed $3$-cycles).
+\end{enumerate}
+These $4 + 12 + 8 = 24$ rotations constitute precisely the octahedral subgroup $O \subset SO(3)$ of signed permutation matrices of determinant $+1$; restoring the row-sign flip gives all $48$ signed permutation matrices in $O(3)$.
+\end{proof}
+
+\begin{corollary}[Exact $3$-Boson Witness of Nonzero Jarlskog Invariant / Complex Phase]\label{cor:jarlskog-witness}
+Let $U \in U(3)$ be any $3$-mode linear-optical interferometer. If $P_{\mathrm{bos}}(1,1,1; U) > P_{\mathrm{dist}}(1,1,1; U)$, then $U$ is not diagonal-phase-equivalent to any real orthogonal matrix; equivalently, $B = |U|^{\circ 2} \in \U_3 \setminus \Oc_3$ and the Jarlskog CP-violation invariant $J(U) = \ImPart(U_{11} U_{22} \overline{U_{12} U_{21}})$ is strictly nonzero.
+\end{corollary}
+
+\begin{proof}
+For $U \in U(3)$, $J(U) = 0$ if and only if $U = D_1 O D_2$ for diagonal unitary matrices $D_1, D_2$ and a real orthogonal matrix $O \in O(3)$~\cite{Jarlskog1985,BengtssonEtAl2005}. Since $R(D_1 O D_2) = R(O)$, Theorem~\ref{thm:n3-real} forces $R(U) \le 1$ whenever $J(U) = 0$.
+\end{proof}
+
+\section{Complex Householder--Laguerre Law and Exact Finite-\texorpdfstring{$n$}{n} Benchmarks}
+
+For $n \ge 4$, real orthogonal interferometers \emph{do} surpass classical distinguishability. A remarkably rich analytical family is the $1$-parameter complex Householder (Grover-phase) interferometer
+\[
+U_n(\theta) := I_n - (1 - e^{i\theta})\frac{1}{n} J_n \in U(n), \qquad \theta \in [0, 2\pi],
+\]
+whose $\theta = \pi$ specialization is the real symmetric Householder reflection $O_n = I_n - \frac{2}{n}J_n \in O(n)$ (note that $O_4 = \frac{1}{2}(2I_4 - J_4)$ is equivalent to the order-$4$ Sylvester Hadamard matrix $H_4/2$).
+
+\begin{theorem}[Exact Complex Householder--Laguerre Law]\label{thm:householder}
+For every $n \ge 2$ and $\theta \in [0, 2\pi]$, letting $z := 1 - e^{i\theta}$ and $u := 1 - \cos\theta = \RePart(z) = \frac{1}{2}|z|^2 \in [0, 2]$,
+\begin{align}
+\per(U_n(\theta)) &= \int_0^\infty e^{-t} \left(1 - \frac{z t}{n}\right)^n dt = \sum_{k=0}^n \binom{n}{k} k! \left(-\frac{z}{n}\right)^k, \label{eq:hh-quant} \\
+\per(|U_n(\theta)|^{\circ 2}) &= \int_0^\infty e^{-t} \left(1 - \frac{2u}{n} + \frac{2u}{n^2} t\right)^n dt = \sum_{k=0}^n \binom{n}{k} k! \left(1 - \frac{2u}{n}\right)^{n-k} \left(\frac{2u}{n^2}\right)^k. \label{eq:hh-class}
+\end{align}
+Moreover, as $n \to \infty$ for every fixed $\theta \in [0, 2\pi]$,
+\begin{equation}\label{eq:hh-limit}
+\lim_{n \to \infty} \per(U_n(\theta)) = \frac{1}{2 - e^{i\theta}}, \qquad \lim_{n \to \infty} \per(|U_n(\theta)|^{\circ 2}) = e^{-2(1 - \cos\theta)}, \qquad \lim_{n \to \infty} R(U_n(\theta)) = \frac{e^{2(1-\cos\theta)}}{5 - 4\cos\theta}.
+\end{equation}
+In particular, $\lim_{n \to \infty} R(O_n) = \frac{e^4}{9} \approx 6.066461$.
+\end{theorem}
+
+\begin{proof}
+For any $x, y \in \C$, expanding $\per(x I_n + y J_n)$ by the number $n - k$ of fixed points chosen from the $x I_n$ diagonal part gives $\sum_{k=0}^n \binom{n}{k} k!\, x^{n-k} y^k$ (each subset of $k$ indices can be permuted in $k!$ ways using entries $y$ from $y J_n$, while the remaining $n-k$ indices pick $x$). Using $k! = \int_0^\infty e^{-t} t^k\, dt$ and the binomial theorem yields the exact integral identity $\per(x I_n + y J_n) = \int_0^\infty e^{-t} (x + y t)^n\, dt$. Applying this to $U_n(\theta) = I_n - \frac{z}{n}J_n$ gives~\eqref{eq:hh-quant}. For $|U_n(\theta)|^{\circ 2}$, the diagonal entry is $|1 - z/n|^2 = 1 - \frac{2u}{n} + \frac{2u}{n^2}$ and the off-diagonal entry is $|z/n|^2 = \frac{2u}{n^2}$, so $|U_n(\theta)|^{\circ 2} = (1 - \frac{2u}{n}) I_n + \frac{2u}{n^2} J_n$, giving~\eqref{eq:hh-class}.
+
+For the limit in~\eqref{eq:hh-quant}, set $s = t/n$ and observe that since $\RePart(z) = \frac{1}{2}|z|^2$ and $|z| \le 2$,
+\[
+|1 - z s|^2 = 1 - 2\RePart(z) s + |z|^2 s^2 = 1 + |z|^2(s^2 - s).
+\]
+Split the integral~\eqref{eq:hh-quant} at $t = n$:
+\begin{itemize}
+  \item On $t \in [0, n]$ ($0 \le s \le 1$), $s^2 - s \le 0$ implies $|1 - \frac{zt}{n}|^n \le 1$. Since $(1 - \frac{zt}{n})^n \to e^{-zt}$ pointwise and $e^{-t} \in L^1(0,\infty)$, dominated convergence yields $\int_0^n e^{-t}(1 - \frac{zt}{n})^n dt \to \int_0^\infty e^{-(1+z)t} dt = \frac{1}{1+z} = \frac{1}{2 - e^{i\theta}}$.
+  \item On $t \in [n, \infty)$ ($s \ge 1$), $s^2 - s \ge 0$ and $|z| \le 2$ give $|1 - zs|^2 \le 1 + 4(s^2 - s) = (2s - 1)^2$, so $|1 - zs| \le 2s - 1$. For all $s \ge 1$, the function $g(s) := (2s - 1) e^{-3s/4}$ attains its maximum at $s = \frac{11}{6}$, where $g(\frac{11}{6}) = \frac{8}{3} e^{-11/8} \approx 0.674 < \frac{3}{4}$. Therefore
+  \[
+  \left|\int_n^\infty e^{-t}\left(1 - \frac{zt}{n}\right)^n dt\right| \le \int_n^\infty e^{-t/4} \left(\frac{3}{4}\right)^n dt = 4 e^{-n/4} \left(\frac{3}{4}\right)^n \xrightarrow{n \to \infty} 0.
+  \]
+\end{itemize}
+For~\eqref{eq:hh-class}, similarly split at $t = n$: for $t \in [0, n]$ and $n \ge 4$, $0 \le 1 - \frac{2u}{n} + \frac{2u}{n^2}t \le 1$, so dominated convergence yields $\int_0^n e^{-t}(1 - \frac{2u}{n} + \frac{2u}{n^2}t)^n dt \to \int_0^\infty e^{-t} e^{-2u} dt = e^{-2u}$. For $t \ge n$, $0 \le 1 - \frac{2u}{n} + \frac{2u}{n^2}t \le 1 + \frac{4t}{n^2} \le e^{4t/n^2}$, so the tail is bounded by $\int_n^\infty e^{-(1 - 4/n)t} dt = \frac{e^{-(n-4)}}{1 - 4/n} \to 0$. Dividing $|\frac{1}{2 - e^{i\theta}}|^2 = \frac{1}{5 - 4\cos\theta}$ by $e^{-2(1-\cos\theta)}$ gives~\eqref{eq:hh-limit}.
+\end{proof}
+
+\begin{proposition}[Exact Finite-$n$ Benchmarks, $n=5$ Complex Separation, and Sylvester $H_{16}$]\label{prop:benchmarks}
+Table~\ref{tab:benchmarks} records exact rational evaluations certified in zero-float arithmetic. In particular:
+\begin{enumerate}
+  \item At $n = 4$, $R(O_4) = R(H_4/2) = \frac{8}{3} \approx 2.6667$; at $n = 6$, $R(O_6) = \frac{7569}{1553} \approx 4.8738$.
+  \item At $n = 5$, while $O_4 \oplus [1]$ achieves $R = \frac{8}{3}$ (matching our numerical supremum over $O(5)$), the exact Gaussian-rational complex Householder matrix $U_5(\theta_0)$ with $e^{i\theta_0} = \frac{-4 + 3i}{5}$ ($u = \frac{9}{5}$, entries in $\frac{1}{25}\Z[i]$) achieves
+  \[
+  R(U_5(\theta_0)) = \frac{928560265}{312341497} \approx 2.97290073 > \frac{8}{3},
+  \]
+  providing an explicit exact witness for $B_{\C}(5) > \frac{8}{3}$ (within $2 \times 10^{-7}$ of the numerical maximum $2.97290091$ at $u \approx 1.800076$).
+  \item At $n = 9$, the Kronecker square $F_3^{\otimes 2}$ satisfies $\per(W_3 \otimes W_3) = 2025$ and $R(F_3^{\otimes 2}) = \frac{10125}{896} \approx 11.300223$ ($R^{1/9} \approx 1.309211$).
+  \item At $n = 16$, the Sylvester Hadamard matrix $H_{16} = H_2^{\otimes 4}$ satisfies $\per(H_{16}) = 50{,}692{,}096$ (matching Wanless~\cite{Wanless2005}) and
+  \begin{equation}\label{eq:H16-exact}
+  R(H_{16}/4) = \frac{50692096^2}{16!} = \frac{123109376}{1002375} \approx 122.817684, \quad R(H_{16}/4)^{1/16} \approx 1.350762 > \frac{135}{100}.
+  \end{equation}
+\end{enumerate}
+\end{proposition}
+
+\begin{table}[t]
+\centering
+\caption{Exact zero-float certified bosonic-to-classical coincidence ratios $R(U) = |\per(U)|^2 / \per(|U|^{\circ 2})$ across canonical real and complex interferometers, compared with the fermionic van der Waerden ceiling $n^n/n!$. All fractions are certified in \texttt{verify\_bosonic\_coincidence\_chasm.py}.}
+\label{tab:benchmarks}
+\vspace{4pt}
+\footnotesize
+\begin{tabular}{@{}lclrrr@{}}
+\toprule
+Interferometer $U$ & $n$ & Field & Exact $R(U)$ & $R(U)$ (dec.) & $R(U)^{1/n}$ \\
+\midrule
+Monomial / any $U \in U(2)$ & $2$ & $\R, \C$ & $1$ & $1.000000$ & $1.000000$ \\
+Any $O \in O(3)$ (Thm.~\ref{thm:n3-real}) & $3$ & $\R$ & $\le 1$ & $\le 1.000000$ & $\le 1.000000$ \\
+$3$-point DFT $F_3$ (Thm.~\ref{thm:n3-complex}) & $3$ & $\C$ & $3/2$ & $1.500000$ & $1.144714$ \\
+Householder $O_4 = H_4/2$ & $4$ & $\R$ & $8/3$ & $2.666667$ & $1.277886$ \\
+Householder $U_5(\arccos(-\frac{4}{5}))$ & $5$ & $\C$ & $928560265/312341497$ & $2.972901$ & $1.243472$ \\
+Householder $O_6 = \frac{1}{3}J_6 - I_6$ & $6$ & $\R$ & $7569/1553$ & $4.873793$ & $1.302101$ \\
+Sylvester $H_8/\sqrt{8}$ & $8$ & $\R$ & $128/35$ & $3.657143$ & $1.175961$ \\
+Householder $O_8 = \frac{1}{4}J_8 - I_8$ & $8$ & $\R$ & $3569792/556403$ & $6.415839$ & $1.261556$ \\
+Kronecker DFT $F_3 \otimes F_3$ & $9$ & $\C$ & $10125/896$ & $11.300223$ & $1.309211$ \\
+Paley Hadamard $H_{12}/\sqrt{12}$ & $12$ & $\R$ & $1024/231$ & $4.432900$ & $1.132115$ \\
+Householder $O_{12} = \frac{1}{6}J_{12} - I_{12}$ & $12$ & $\R$ & $1968999902208/275476397213$ & $7.147617$ & $1.178094$ \\
+Sylvester $H_{16}/4$ & $16$ & $\R$ & $123109376/1002375$ & $122.817684$ & $1.350762$ \\
+\midrule
+Fermionic ceiling $n^n/n!$ ($n=16$) & $16$ & $\R,\C$ & $16^{16}/16!$ & $881661.36$ & $2.352780$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=12.0cm,
+    height=6.0cm,
+    xlabel={Number of modes $n$},
+    ylabel={Per-mode root $R(U)^{1/n}$},
+    xmin=1.5, xmax=16.8,
+    ymin=0.55, ymax=2.85,
+    grid=both,
+    grid style={line width=0.2pt, draw=gray!25},
+    legend style={at={(0.5,-0.22)}, anchor=north, legend columns=2, font=\footnotesize, column sep=0.35cm},
+    every axis plot/.append style={thick}
+]
+% Fermionic van der Waerden ceiling (n^n / n!)^(1/n)
+\addplot[color=red!75!black, dashed, mark=none] coordinates {
+    (2,1.4142) (3,1.6510) (4,1.8072) (5,1.9193) (6,2.0041) (7,2.0710) (8,2.1252)
+    (9,2.1702) (10,2.2081) (11,2.2406) (12,2.2686) (13,2.2932) (14,2.3150) (15,2.3344) (16,2.3528)
+};
+\addlegendentry{{Fermionic ceiling $(n^n/n\mathord{!})^{1/n} \to e$}}
+
+% Asymptotic limit e = 2.71828
+\addplot[color=red!45!black, dotted, thick] coordinates {(1.5, 2.7183) (16.8, 2.7183)};
+\addlegendentry{Van der Waerden limit $e \approx 2.7183$}
+
+% Householder O_n
+\addplot[color=blue!75!black, mark=square*, mark size=2pt] coordinates {
+    (2,1.0000) (4,1.2779) (5,0.9881) (6,1.3021) (7,1.2308) (8,1.2616) (9,1.2279) (10,1.2147) (11,1.1935) (12,1.1781)
+};
+\addlegendentry{Real Householder $O_n$}
+
+% Complex / Hadamard / Kronecker records
+\addplot[color=green!55!black, only marks, mark=triangle*, mark size=3pt] coordinates {
+    (3,1.1447) (5,1.2435) (9,1.3092) (16,1.3508)
+};
+\addlegendentry{Records ($F_3, U_5, F_3^{\otimes 2}, H_{16}/4$)}
+
+% Classical baseline R = 1
+\addplot[color=black!65, dashdotted] coordinates {(1.5, 1.0) (16.8, 1.0)};
+\addlegendentry{Classical baseline $R = 1$}
+
+% Typical Haar boson suppression (e/4)
+\addplot[color=orange!80!black, densely dotted, very thick] coordinates {(1.5, 0.6796) (16.8, 0.6796)};
+\addlegendentry{Typical Haar bosons $e/4 \approx 0.680$}
+
+\node[font=\scriptsize, anchor=south west, color=green!45!black] at (axis cs:3.1,1.14) {$F_3$};
+\node[font=\scriptsize, anchor=south west, color=green!45!black] at (axis cs:5.1,1.24) {$U_5$};
+\node[font=\scriptsize, anchor=south west, color=green!45!black] at (axis cs:9.1,1.32) {$F_3^{\otimes 2}$};
+\node[font=\scriptsize, anchor=east, color=green!45!black] at (axis cs:15.7,1.43) {$H_{16}/4\ (1.351)$};
+\node[font=\scriptsize, anchor=north, color=blue!70!black] at (axis cs:3.0,0.96) {$B_{\R}(3)=1$};
+\end{axis}
+\end{tikzpicture}
+\caption{Per-mode coincidence enhancement root $R(U)^{1/n}$ across structured interferometers versus the fermionic van der Waerden ceiling $(n^n/n!)^{1/n} \to e$ and typical Haar suppression $e/4 \approx 0.680$. At $n=3$, real orthogonal interferometers cannot exceed the classical baseline $1$, whereas $F_3$ attains $(3/2)^{1/3} \approx 1.145$; at $n=16$, Sylvester Hadamard $H_{16}/4$ reaches $1.3508$.}
+\label{fig:benchmarks}
+\end{figure}
+
+\section{Quantitative Torus Log-Sobolev Stability for Unitary Permanents}
+
+We now prove our main analytic tool: a universal, quantitative exponential strengthening of the Marcus--Newman inequality $|\per(U)| \le 1$ governed by the Frobenius delocalization $1 - \|B\|_F^2/n$.
+
+\begin{lemma}[Exact Sixth-Moment Cubic Deficit on the Complex Torus]\label{lem:sixth-moment}
+Let $u = (u_1, \dots, u_n) \in \C^n$ be a unit vector ($\sum_{j=1}^n |u_j|^2 = 1$), set $p_j := |u_j|^2$, $v := 1 - \sum_{j=1}^n p_j^2 \in [0, 1)$, and let $z = (z_1, \dots, z_n)$ be uniformly distributed on the complex torus $\T^n = (S^1)^n$. Define $Y := |\sum_{j=1}^n u_j z_j|^2$. Then:
+\begin{enumerate}
+  \item $\E[Y] = 1$, $\Var(Y) = \E[(Y - 1)^2] = v$, and $\E[(Y - 1)^3] = 2 - 6\sum_{j=1}^n p_j^2 + 4\sum_{j=1}^n p_j^3 \le 2v$.
+  \item For every $t_0 > 2$, letting $\alpha(t_0) := \frac{2t_0 - 3}{2t_0^2(t_0 - 1)}$, $\beta(t_0) := \frac{1}{2t_0^3(t_0 - 1)}$, and $\kappa(t_0) := \alpha(t_0) - 2\beta(t_0) = \frac{(2t_0 + 1)(t_0 - 2)}{2t_0^3(t_0 - 1)} > 0$, one has the pointwise inequality
+  \begin{equation}\label{eq:sqrt-cubic}
+  \sqrt{y} \le 1 + \frac{1}{2}(y - 1) - \alpha(t_0)(y - 1)^2 + \beta(t_0)(y - 1)^3 \qquad \forall\, y \ge 0,
+  \end{equation}
+  and consequently
+  \begin{equation}\label{eq:E-sqrt-deficit}
+  1 - \E[\sqrt{Y}] \ge \kappa(t_0)\, v.
+  \end{equation}
+  In particular, $t_0 = 3$ gives the clean rational constant $\kappa(3) = \frac{7}{108} \approx 0.064815$, while the global maximizer $t_0 = 1 + \sqrt{3}$ gives $\kappa_* := \kappa(1 + \sqrt{3}) = \frac{2 - \sqrt{3}}{4} \approx 0.0669873$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Since $\E[z_a \overline{z_b}] = \delta_{ab}$, we have $\E[Y] = \sum_j p_j = 1$. For $\E[Y^2] = \E[\sum_{a,b,c,d} u_a u_b \overline{u_c u_d}\, z_a z_b \overline{z_c z_d}]$, non-vanishing terms require the multisets $\{a,b\} = \{c,d\}$: either $a = b = c = d$ (contributing $\sum_j p_j^2$) or $a \neq b$ with $\{c,d\} = \{a,b\}$ in $2$ ways (contributing $2\sum_{a \neq b} p_a p_b = 2(1 - \sum_j p_j^2)$). Hence $\E[Y^2] = 2 - \sum_j p_j^2 = 1 + v$, so $\Var(Y) = v$.
+
+For $\E[Y^3]$, non-vanishing terms require the multisets $\{a,b,c\} = \{d,e,f\}$, partitioned by the three partitions of $3$:
+\begin{itemize}
+  \item $a = b = c$: $1$ arrangement, contributing $\sum_j p_j^3$;
+  \item two equal indices and one distinct ($a = b \neq c$): $3$ choices for the distinct position in $(a,b,c)$ and $3$ in $(d,e,f)$, giving $9\sum_{a \neq c} p_a^2 p_c = 9(\sum_j p_j^2 - \sum_j p_j^3)$;
+  \item three distinct indices: $3! = 6$ pairings, contributing $6\sum_{a,b,c\text{ dist.}} p_a p_b p_c = 6(1 - 3\sum_j p_j^2 + 2\sum_j p_j^3)$.
+\end{itemize}
+Summing gives $\E[Y^3] = 6 - 9\sum_j p_j^2 + 4\sum_j p_j^3$. Therefore
+\[
+\E[(Y - 1)^3] = \E[Y^3] - 3\E[Y^2] + 3\E[Y] - 1 = 2 - 6\sum_{j=1}^n p_j^2 + 4\sum_{j=1}^n p_j^3.
+\]
+Because $0 \le p_j \le 1$, we have $p_j^3 \le p_j^2$ for every $j$, whence $-6\sum p_j^2 + 4\sum p_j^3 \le -2\sum p_j^2$ and thus $\E[(Y - 1)^3] \le 2(1 - \sum_j p_j^2) = 2v$.
+
+(2) Write $y = x^2$ ($x \ge 0$) and $t := x + 1 \ge 1$, so $y - 1 = (x-1)t = (t-2)t$. Then
+\[
+1 + \frac{1}{2}(y - 1) - \alpha(t_0)(y - 1)^2 + \beta(t_0)(y - 1)^3 - x = (x - 1)^2\, Q_{t_0}(t),
+\]
+where $Q_{t_0}(t) := \beta(t_0) t^4 - 2\beta(t_0) t^3 - \alpha(t_0) t^2 + \frac{1}{2}$. Direct polynomial division verifies the exact factorization
+\[
+Q_{t_0}(t) = \frac{(t - t_0)^2}{2 t_0^3 (t_0 - 1)} \Big(t^2 + 2(t_0 - 1) t + t_0(t_0 - 1)\Big) \ge 0 \qquad \forall\, t \ge 1, \ t_0 > 1.
+\]
+(At $t_0 = 3$, this reduces to $108(x-1)^2 Q_3(x+1) = (x-1)^2(x-2)^2(x^2 + 6x + 11) \ge 0$.) Taking expectations in~\eqref{eq:sqrt-cubic} and using $\E[Y-1] = 0$, $\E[(Y-1)^2] = v$, and $\beta(t_0) > 0$ with $\E[(Y-1)^3] \le 2v$ yields
+\[
+\E[\sqrt{Y}] \le 1 - \alpha(t_0) v + \beta(t_0) \E[(Y - 1)^3] \le 1 - \big(\alpha(t_0) - 2\beta(t_0)\big) v = 1 - \kappa(t_0) v.
+\]
+Finally, $\kappa'(t_0) = -\frac{(4t_0 - 3)(t_0^2 - 2t_0 - 2)}{2 t_0^4 (t_0 - 1)^2}$ vanishes on $(2, \infty)$ uniquely at $t_0 = 1 + \sqrt{3}$, yielding $\kappa_* = \frac{2 - \sqrt{3}}{4}$.
+\end{proof}
+
+\begin{theorem}[Quantitative Torus Log-Sobolev Marcus--Newman Stability]\label{thm:torus-lsi}
+Let $U \in U(n)$ with unistochastic matrix $B = |U|^{\circ 2}$ and $\tau := \frac{1}{n}\|B\|_F^2 \in [\frac{1}{n}, 1]$. Define the torus-averaged $L^1$ deficit
+\[
+\delta(U) := 1 - \E_{z \sim \T^n}\!\left[\frac{1}{n}\sum_{i=1}^n |(Uz)_i|\right].
+\]
+Then $\delta(U) \ge \kappa_*(1 - \tau)$ (where $\kappa_* = \frac{2-\sqrt{3}}{4} \approx 0.0669873$), and for every $\tilde{\delta} \in [0, \delta(U)]$ with $\tilde{\delta} < 1$,
+\begin{equation}\label{eq:torus-lsi-bound}
+|\per(U)| \le \left(1 + \frac{n\tilde{\delta}}{1 - \tilde{\delta}}\right)\exp\!\left(-\frac{n\tilde{\delta}^2}{2}\right).
+\end{equation}
+In particular, choosing $\tilde{\delta} = \kappa_*(1 - \tau)$ gives the universal delocalization-controlled decay
+\begin{equation}\label{eq:mn-stability}
+|\per(U)|^2 \le \left(1 + \frac{\kappa_*}{1 - \kappa_*}\,n\right)^2 \exp\!\Big(-\kappa_*^2(1 - \tau)^2\, n\Big).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+\emph{Step 1: Complex-torus Glynn identity and AM--GM.}
+Expanding $\prod_{i=1}^n (Uz)_i = \prod_{i=1}^n (\sum_{j=1}^n U_{ij} z_j)$ over $\T^n$ with normalized Haar measure $d\mu(z) = \prod_{j=1}^n \frac{d\theta_j}{2\pi}$ ($z_j = e^{i\theta_j}$), orthogonality of characters isolates the multilinear coefficient $z_1 z_2 \cdots z_n$:
+\[
+\per(U) = \int_{\T^n} \left(\prod_{j=1}^n \overline{z_j}\right) \prod_{i=1}^n (Uz)_i\, d\mu(z).
+\]
+Setting $F(\theta) := \frac{1}{n}\sum_{i=1}^n |(U e^{i\theta})_i|$, the triangle inequality and the AM--GM inequality give
+\begin{equation}\label{eq:glynn-amgm}
+|\per(U)| \le \int_{\T^n} \prod_{i=1}^n |(Uz)_i|\, d\mu(z) \le \int_{\T^n} F(\theta)^n\, d\mu(\theta).
+\end{equation}
+Notice also that by Cauchy--Schwarz and unitarity, $0 \le F(\theta) \le \big(\frac{1}{n}\sum_{i=1}^n |(Uz)_i|^2\big)^{1/2} = \big(\frac{1}{n}\|Uz\|_2^2\big)^{1/2} = 1$ everywhere on $\T^n$.
+
+\emph{Step 2: Derivative-free global geodesic Lipschitz bound.}
+Equip $\T^n = (S^1)^n$ with the standard product Riemannian distance $d_{\T^n}(\theta, \phi) = (\sum_{j=1}^n d_{S^1}(\theta_j, \phi_j)^2)^{1/2}$, where $d_{S^1}(\theta_j, \phi_j) \in [0, \pi]$. Since $|e^{i\theta_j} - e^{i\phi_j}| = 2|\sin(\frac{\theta_j - \phi_j}{2})| \le d_{S^1}(\theta_j, \phi_j)$, the reverse triangle inequality, Cauchy--Schwarz, and unitarity of $U$ yield for all $\theta, \phi \in \T^n$:
+\begin{align*}
+|F(\theta) - F(\phi)| &\le \frac{1}{n}\sum_{i=1}^n \Big|\,|(Ue^{i\theta})_i| - |(Ue^{i\phi})_i|\,\Big|
+\le \frac{1}{n}\sum_{i=1}^n |(U(e^{i\theta} - e^{i\phi}))_i| \\
+&\le \frac{1}{\sqrt{n}}\|U(e^{i\theta} - e^{i\phi})\|_2 = \frac{1}{\sqrt{n}}\|e^{i\theta} - e^{i\phi}\|_2 \le \frac{1}{\sqrt{n}}\,d_{\T^n}(\theta, \phi).
+\end{align*}
+Thus $F$ is globally $L$-Lipschitz on $\T^n$ with $L = 1/\sqrt{n}$.
+
+\emph{Step 3: Torus logarithmic Sobolev inequality and Herbst tail bound.}
+By Weissler's theorem~\cite{Weissler1980} (see also Ledoux~\cite[Theorem~5.2]{Ledoux2001}), the normalized uniform measure on the unit circle $S^1$ of radius $1$ satisfies the sharp logarithmic Sobolev inequality $\Ent_{\mu_{S^1}}(g^2) \le \frac{2}{\rho}\E[(g')^2]$ with $\rho = 1$. By tensorization of the logarithmic Sobolev inequality~\cite[Proposition~5.6]{Ledoux2001}, the product torus $\T^n = (S^1)^n$ satisfies $\Ent_{\mu}(g^2) \le 2\E[|\nabla g|^2]$ with the same constant $\rho = 1$ independent of $n$.
+
+Applying Herbst's argument to $G := F - \E[F]$ (which is $(1/\sqrt{n})$-Lipschitz, hence $|\nabla G|^2 \le 1/n$ a.e. by Rademacher's theorem): setting $g = e^{\lambda G / 2}$ and $M(\lambda) := \E[e^{\lambda G}]$ for $\lambda > 0$, we have $\lambda M'(\lambda) - M(\lambda)\ln M(\lambda) = \Ent(e^{\lambda G}) \le 2 \cdot \frac{\lambda^2}{4n} M(\lambda) = \frac{\lambda^2}{2n} M(\lambda)$, whence $\frac{d}{d\lambda}(\frac{\ln M(\lambda)}{\lambda}) \le \frac{1}{2n}$. Integrating from $0$ to $\lambda$ (using $\lim_{\lambda\to 0}\frac{\ln M(\lambda)}{\lambda} = \E[G] = 0$) gives $\ln M(\lambda) \le \frac{\lambda^2}{2n}$, and optimizing Markov's inequality over $\lambda > 0$ yields
+\begin{equation}\label{eq:herbst-tail}
+\Pb\big(F(\theta) - \E[F] \ge t\big) \le \exp\!\left(-\frac{n t^2}{2}\right) \qquad \forall\, t \ge 0.
+\end{equation}
+
+\emph{Step 4: Moment deficit and Fubini--Tonelli tail integration.}
+Averaging Lemma~\ref{lem:sixth-moment}(2) over the $n$ unit rows $u_1, \dots, u_n$ of $U$ gives
+\[
+\delta(U) = \frac{1}{n}\sum_{i=1}^n \big(1 - \E[|(Uz)_i|]\big) \ge \frac{\kappa_*}{n}\sum_{i=1}^n \left(1 - \sum_{j=1}^n B_{ij}^2\right) = \kappa_*(1 - \tau).
+\]
+Now fix any $\tilde{\delta} \in [0, \delta(U)]$ with $\tilde{\delta} < 1$, and set $\tilde{\mu} := 1 - \tilde{\delta} \ge \E[F]$. Since $F(\theta) \in [0, 1]$, we have the pointwise inequality
+\[
+F(\theta)^n \le \tilde{\mu}^n + \int_0^{\tilde{\delta}} n(\tilde{\mu} + t)^{n-1} \mathbf{1}\{F(\theta) \ge \tilde{\mu} + t\}\, dt.
+\]
+Taking expectations by Fubini--Tonelli and using $\Pb(F \ge \tilde{\mu} + t) \le \Pb(F - \E[F] \ge t) \le e^{-nt^2/2}$ from~\eqref{eq:herbst-tail} yields
+\[
+\E[F^n] \le (1 - \tilde{\delta})^n + \frac{n}{1 - \tilde{\delta}}\int_0^{\tilde{\delta}} \exp\!\Big(n\big(\ln(1 - \tilde{\delta} + t) - \tfrac{t^2}{2}\big)\Big)\, dt.
+\]
+For $t \in [0, \tilde{\delta}]$, the exponent $h(t) := \ln(1 - \tilde{\delta} + t) - \frac{t^2}{2}$ satisfies $h'(t) = \frac{1}{1 - \tilde{\delta} + t} - t \ge 1 - \tilde{\delta} > 0$, so $h(t) \le h(\tilde{\delta}) = -\frac{\tilde{\delta}^2}{2}$ throughout $[0, \tilde{\delta}]$. Moreover $(1 - \tilde{\delta})^n \le e^{-n\tilde{\delta}} \le e^{-n\tilde{\delta}^2/2}$ since $\tilde{\delta} \in [0, 1)$. Combining these bounds in~\eqref{eq:glynn-amgm} establishes~\eqref{eq:torus-lsi-bound}, and squaring at $\tilde{\delta} = \kappa_*(1 - \tau) \le \kappa_*$ gives~\eqref{eq:mn-stability}.
+\end{proof}
+
+\begin{corollary}[Unconditional Exponential Bound for Complex Hadamard Permanents]\label{cor:hadamard-exp}
+Let $H_n$ be any $n \times n$ real or complex Hadamard matrix ($|H_{ij}| = 1$, $H_n H_n^* = n I_n$). Then:
+\begin{enumerate}
+  \item Non-asymptotically for every $n \ge 2$, taking $\tau = 1/n$ in Theorem~\ref{thm:torus-lsi},
+  \[
+  |\per(H_n)| \le \left(1 + \frac{\kappa_*}{1 - \kappa_*}\,n\right) \exp\!\left(-\frac{\kappa_*^2}{2}\left(1 - \frac{1}{n}\right)^2 n\right) n^{n/2}.
+  \]
+  \item Asymptotically, since each row of $U = H_n/\sqrt{n}$ has flat moduli $|U_{ij}| = 1/\sqrt{n}$, the exact Steinhaus sum expectation $\E_{z \in \T^n}\big[|\frac{1}{\sqrt{n}}\sum_{j=1}^n z_j|\big] = \frac{1}{\sqrt{n}}\int_0^\infty (1 - J_0(t)^n) t^{-2}\, dt = \frac{\sqrt{\pi}}{2} + O(n^{-1})$~\cite{Kluyver1906} yields $\delta(H_n/\sqrt{n}) = \delta_{\mathrm{flat}} + O(n^{-1})$ with $\delta_{\mathrm{flat}} := 1 - \frac{\sqrt{\pi}}{2} \approx 0.1137731$, giving
+  \[
+  |\per(H_n)| \le (1 + O(n))\exp\!\left(-\frac{(1 - \sqrt{\pi}/2)^2}{2}\, n + O(1)\right) n^{n/2} \approx (0.993549)^n\, n^{n/2}.
+  \]
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Part~(1) is immediate from~\eqref{eq:torus-lsi-bound} since $\per(H_n) = n^{n/2}\per(H_n/\sqrt{n})$ and $\| |H_n/\sqrt{n}|^{\circ 2} \|_F^2 = 1$. For Part~(2), by rotation invariance of the uniform torus law, $S_n := \sum_{j=1}^n u_j z_j$ with $|u_j| = 1$ has the same radial distribution as $\sum_{j=1}^n z_j$, whose characteristic function in $\R^2$ is $J_0(|\xi|)^n$~\cite{Kluyver1906}. By the central limit theorem with Berry--Esseen / Edgeworth remainder (or Laplace's method on the Kluyver--Bessel integral), $\E[|S_n|/\sqrt{n}] = \E[|\mathcal{CN}(0,1)|] + O(n^{-1}) = \frac{\sqrt{\pi}}{2} + O(n^{-1})$. Substituting $\tilde{\delta} = \delta(H_n/\sqrt{n})$ into~\eqref{eq:torus-lsi-bound} yields the stated bound (where $\exp(-(1-\sqrt{\pi}/2)^2/2) \approx 0.9935488$).
+\end{proof}
+
+\section{The Universal Boson--Fermion Van der Waerden Exponent Chasm}
+
+We now combine our torus Log-Sobolev stability bound (Theorem~\ref{thm:torus-lsi}) with Gurvits's Bethe--Schrijver permanental lower bound~\cite{Gurvits2011} to prove that bosons are unconditionally separated by an exponential chasm from the fermionic van der Waerden limit $\gamma_{\mathrm{ferm}} = 1$.
+
+\begin{theorem}[Universal Boson--Fermion Van der Waerden Exponent Chasm]\label{thm:chasm}
+The asymptotic bosonic coincidence exponents $\gamma_{\R} = \lim_{n\to\infty}\frac{1}{n}\ln B_{\R}(n)$ and $\gamma_{\C} = \lim_{n\to\infty}\frac{1}{n}\ln B_{\C}(n)$ exist and satisfy
+\begin{equation}\label{eq:chasm-main}
+0.300668 < \frac{1}{16}\ln\!\left(\frac{123109376}{1002375}\right) \le \gamma_{\R} \le \gamma_{\C} \le 1 - \kappa_*^2 = 1 - \frac{7 - 4\sqrt{3}}{16} \approx 0.995513 < 1 = \gamma_{\mathrm{ferm}}.
+\end{equation}
+With the clean rational constant $\kappa(3) = \frac{7}{108}$, the elementary rational ceiling $\gamma_{\C} \le \frac{11615}{11664} \approx 0.995799 < 1$ holds. In particular, every $U \in U(n)$ satisfies
+\begin{equation}\label{eq:chasm-finite}
+R(U) \le \left(1 + \frac{\kappa_*}{1 - \kappa_*}\,n\right)^2 \exp\!\big((1 - \kappa_*^2)\,n\big) \approx \operatorname{poly}(n)\cdot (2.70611)^n \ll \frac{e^n}{\sqrt{2\pi n}}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+\emph{Existence and lower bound.}
+Since $\per(U_1 \oplus U_2) = \per(U_1)\per(U_2)$ and $\per(|U_1 \oplus U_2|^{\circ 2}) = \per(|U_1|^{\circ 2})\per(|U_2|^{\circ 2})$, we have $R(U_1 \oplus U_2) = R(U_1) R(U_2)$, whence $B_{\mathbb{F}}(m + n) \ge B_{\mathbb{F}}(m) B_{\mathbb{F}}(n)$ for $\mathbb{F} \in \{\R, \C\}$. Moreover, by Marcus--Newman and Egorychev--Falikman, $B_{\C}(n) \le n^n/n! \le e^n$, so $\frac{1}{n}\ln B_{\mathbb{F}}(n) \le 1$. By Fekete's supermultiplicativity lemma, the limits $\gamma_{\R}$ and $\gamma_{\C}$ exist and equal $\sup_{n \ge 1} \frac{1}{n}\ln B_{\mathbb{F}}(n)$. Setting $n = 16$ with $U = H_{16}/4 \in O(16)$ in Proposition~\ref{prop:benchmarks}(4) gives $\gamma_{\R} \ge \frac{1}{16}\ln(\frac{123109376}{1002375}) > 0.300668$.
+
+\emph{Upper bound via Gurvits's Bethe--Schrijver inequality.}
+Let $U \in U(n)$ be arbitrary with $B = |U|^{\circ 2} \in \U_n \subset \B_n$ and $\tau = \frac{1}{n}\|B\|_F^2 \in [\frac{1}{n}, 1]$. By Gurvits's Bethe permanental inequality~\cite{Gurvits2011} (see also~\cite{Schrijver1998,AnariRezaei2019}), every doubly stochastic matrix $B \in \B_n$ satisfies
+\begin{equation}\label{eq:gurvits-bethe}
+\per(B) \ge \prod_{i,j=1}^n (1 - B_{ij})^{1 - B_{ij}},
+\end{equation}
+with the convention $0^0 = 1$. For every $x \in [0, 1)$, expanding $(1-x)\ln(1-x)$ in its absolutely convergent Maclaurin series gives
+\[
+(1 - x)\ln(1 - x) = (1 - x)\left(-x - \sum_{k=2}^\infty \frac{x^k}{k}\right) = -x + \sum_{k=2}^\infty \frac{x^k}{k(k - 1)} \ge -x + \frac{x^2}{2},
+\]
+and the inequality remains valid by continuity at $x = 1$ ($0 \ge -1 + \frac{1}{2}$). Summing over all $(i, j) \in \{1, \dots, n\}^2$ and using $\sum_{i,j} B_{ij} = n$ and $\sum_{i,j} B_{ij}^2 = \tau n$, we obtain from~\eqref{eq:gurvits-bethe} the universal Frobenius-enhanced van der Waerden lower bound:
+\begin{equation}\label{eq:frob-vdw}
+\per(B) \ge \exp\!\left(\sum_{i,j=1}^n (1 - B_{ij})\ln(1 - B_{ij})\right) \ge \exp\!\left(-n + \frac{1}{2}\|B\|_F^2\right) = \exp\!\left(-\left(1 - \frac{\tau}{2}\right)n\right).
+\end{equation}
+Dividing Theorem~\ref{thm:torus-lsi}~\eqref{eq:mn-stability} by~\eqref{eq:frob-vdw} yields
+\begin{equation}\label{eq:phi-tradeoff}
+R(U) = \frac{|\per(U)|^2}{\per(B)} \le \left(1 + \frac{\kappa_*}{1 - \kappa_*}\,n\right)^2 \exp\!\Big(\big(1 - \Phi(\tau)\big) n\Big), \qquad \Phi(\tau) := \frac{\tau}{2} + \kappa_*^2 (1 - \tau)^2.
+\end{equation}
+For any $\kappa > 0$ satisfying $4\kappa^2 \le 1$ (which holds for both $\kappa_* \approx 0.066987$ and $\kappa(3) = \frac{7}{108}$), the quadratic $\Phi(\tau) = \frac{\tau}{2} + \kappa^2(1 - \tau)^2$ satisfies the exact identity
+\[
+\Phi(\tau) - \kappa^2 = \tau\left(\frac{1}{2} - 2\kappa^2 + \kappa^2 \tau\right) \ge 0 \qquad \forall\, \tau \in [0, 1],
+\]
+with unique minimum $\Phi(0) = \kappa^2$ on $[0, 1]$. Substituting $\Phi(\tau) \ge \kappa_*^2$ into~\eqref{eq:phi-tradeoff} gives~\eqref{eq:chasm-finite}, and taking $\frac{1}{n}\ln(\cdot)$ as $n \to \infty$ proves~\eqref{eq:chasm-main}.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=12.4cm,
+    height=5.8cm,
+    xlabel={Frobenius localization parameter $\tau = \|B\|_F^2 / n$},
+    ylabel={Exponential deficit below $e^n$},
+    xmin=0, xmax=0.12,
+    ymin=0, ymax=0.065,
+    grid=both,
+    grid style={line width=0.2pt, draw=gray!25},
+    legend style={at={(0.5,-0.32)}, anchor=north, legend columns=2, font=\footnotesize, column sep=0.35cm},
+    every axis plot/.append style={very thick}
+]
+% Gurvits Bethe bonus tau/2
+\addplot[color=blue!75!black, dashed, domain=0:0.12, samples=60] {0.5*x};
+\addlegendentry{Gurvits Bethe--Schrijver bonus $\tau/2$}
+
+% Torus LSI decay kappa_*^2 (1 - tau)^2
+\addplot[color=red!75!black, dotted, domain=0:0.12, samples=60] {0.0044873*(1-x)^2};
+\addlegendentry{Torus LSI decay $\kappa_*^2(1-\tau)^2$}
+
+% Combined gap Phi(tau) = tau/2 + kappa_*^2 (1-tau)^2
+\addplot[color=green!50!black, solid, domain=0:0.12, samples=60] {0.5*x + 0.0044873*(1-x)^2};
+\addlegendentry{Total Boson--Fermion gap $\Phi(\tau) = \frac{\tau}{2} + \kappa_*^2(1-\tau)^2$}
+
+% Floor kappa_*^2
+\addplot[color=black!60, dashdotted, thin] coordinates {(0, 0.0044873) (0.12, 0.0044873)};
+\addlegendentry{Unconditional chasm floor $\Phi_{\min} = \kappa_*^2 \approx 0.004487$}
+
+\draw[->, thick, color=green!40!black] (axis cs:0.015,0.032) -- (axis cs:0.001,0.0055);
+\node[font=\scriptsize, anchor=south west, color=green!40!black, fill=white, inner sep=1pt] at (axis cs:0.012,0.032) {$\Phi(0) = \kappa_*^2 > 0$};
+\end{axis}
+\end{tikzpicture}
+\caption{The Boson--Fermion Van der Waerden tradeoff near $\tau = 0$. Delocalized unitaries ($\tau \approx 0$) incur mandatory exponential suppression $\kappa_*^2(1-\tau)^2$ from the Torus Log-Sobolev bound (Theorem~\ref{thm:torus-lsi}), while localized unitaries ($\tau > 0$) incur mandatory classical permanent inflation $\tau/2$ from Gurvits's Bethe--Schrijver inequality~\eqref{eq:frob-vdw}. Their sum $\Phi(\tau)$ remains strictly positive across all $\tau \in [0, 1]$, forcing $\gamma_{\C} \le 1 - \kappa_*^2 < 1 = \gamma_{\mathrm{ferm}}$.}
+\label{fig:chasm}
+\end{figure}
+
+\begin{remark}[The Three-Tier Quantum-Classical Coincidence Hierarchy]\label{rem:hierarchy}
+Combining Theorem~\ref{thm:chasm} with Schur's lemma on $\mathrm{Sym}^n(\C^n)$ and the Egorychev--Falikman theorem reveals four cleanly separated exponential regimes for single-particle coincidence probabilities relative to distinguishable particles:
+\begin{multline*}
+\underbrace{\text{Typical Haar bosons } \sim (e/4)^n}_{\text{exponential suppression}}
+\;\ll\;
+\underbrace{\text{Classical baseline } = 1}_{\text{distinguishable}} \\
+\;\ll\;
+\underbrace{\text{Extremal bosons } \in \big[(1.3507)^n,\; e^{(1-\kappa_*^2)n}\big]}_{\text{strict sub-van-der-Waerden enhancement}}
+\;\ll\;
+\underbrace{\text{Extremal fermions } \sim \tfrac{e^n}{\sqrt{2\pi n}}}_{\text{full van der Waerden saturation}}.
+\end{multline*}
+Note also that for flat complex Hadamard matrices ($B = \frac{1}{n}J_n$), Corollary~\ref{cor:hadamard-exp}(2) yields the tighter asymptotic ceiling $R(H_n/\sqrt{n}) \le \operatorname{poly}(n)\cdot \exp((1 - (1-\sqrt{\pi}/2)^2) n) \approx \operatorname{poly}(n)\cdot (2.6833)^n$.
+\end{remark}
+
+\section{Formal Verification in Lean 4.36.0 and Zero-Float Python Audit}\label{sec:verification}
+
+To ensure ironclad reproducibility and zero arithmetic error, all algebraic, SOS, moment-bound, and rational-certificate components of this work are machine-verified in the public MIT repository \url{https://github.com/lluiseriksson/bosonic-coincidence-chasm}:
+\begin{enumerate}
+  \item \textbf{Standalone Lean~4.36.0 Formalization (\texttt{lean/BosonicCoincidenceChasmCore.lean}).} Eighteen theorems compiled with \texttt{-DwarningAsError=true} and zero external dependencies (no Mathlib), verified via \texttt{\#print axioms} to depend on zero \texttt{sorryAx}, zero \texttt{Classical.choice}, zero \texttt{Lean.ofReduceBool}, and zero \texttt{Lean.trustCompiler} (archived in \texttt{data/lean\_axioms\_audit.txt}). A pure kernel-verified $O(M)$-merge $4$-variable polynomial reflection engine proves:
+  {\small\raggedright
+  \begin{itemize}
+    \item $n=2$ gap: \texttt{n2\_coincidence\_gap\_nonneg};
+    \item $n=3$ complex Birkhoff chain: \texttt{polarization\_perm\_det\_diff}, \texttt{birkhoff\_n3\_permanent\_expansion}, \texttt{cubic\_norm\_extremal\_identity}, \texttt{cubic\_norm\_extremal\_nonneg}, \texttt{complex\_cube\_norm\_sq}, \texttt{birkhoff\_cubic\_stability\_margin};
+    \item $SO(3)$ quaternion SOS and octahedral rigidity ($B_{\R}(3)=1$): \texttt{so3\_quaternion\_permanent\_formula}, \texttt{so3\_quaternion\_gap\_identity}, \texttt{so3\_five\_square\_sos\_identity}, \texttt{so3\_coincidence\_gap\_nonneg}, \texttt{so3\_equality\_forces\_octahedral\_orbits};
+    \item Torus moment, chasm, and rational benchmarks: \texttt{cubic\_sqrt\_upper\_bound\_identity}, \texttt{cubic\_sqrt\_upper\_bound\_nonneg}, \texttt{sixth\_moment\_skewness\_bound}, \texttt{boson\_fermion\_chasm\_phi\_minimum}, \texttt{exact\_rational\_benchmarks\_certificate}, \texttt{direct\_sum\_ratio\_multiplicative}.
+  \end{itemize}
+  }
+  \item \textbf{AST-Audited Zero-Float Python Suite.} The script \path{scripts/verify_bosonic_coincidence_chasm.py} independently verifies $36$ exact Gaussian-rational $SU(3)$ matrices ($\Q(i)$), $F_3$ and $F_3^{\otimes 2}$ in $\Z[\omega]$, $624$ exact integer quaternions for $SO(3)$, exact rational Householder tables for $n = 2,\dots,12$ (cross-checked by exact integer Ryser permanents for $n \le 8$), exact Gaussian-rational $U_5(\arccos(-\frac{4}{5}))$, exact Sylvester Hadamard $H_2, H_4, H_8, H_{16}$ and Paley $H_{12}$, and outward-certified rational logarithmic brackets $0.300668 < \frac{1}{16}\ln R(H_{16}/4) < 0.300669$. An AST guard verifies zero floating-point literals, zero \texttt{float()} calls, and zero floating-point numerical libraries (\texttt{ZERO\_FLOAT\_AST\_CLEAN}, $5/5$ \texttt{pytest}), producing the deterministic certificate digest:
+  \begin{center}\texttt{\scriptsize master\_sha256: 90703d6b074394ad83debfe4d5215c67}\\\texttt{\scriptsize 09aa7326bde74c681813a0365fd8a745}\end{center}
+\end{enumerate}
+
+\paragraph{Scope Boundary.}
+The Lean~4.36.0 artifact formally certifies the exact algebraic identities, the complete $5$-square $+ 69$-monomial SOS proof and octahedral rigidity for $B_{\R}(3) = 1$, the cubic moment and skewness inequalities, the chasm quadratic minimization, and the exact rational separation inequalities. The analytic measure-theoretic ingredients---namely the Weissler--Ledoux $S^1$ logarithmic Sobolev inequality ($\rho = 1$), Herbst's sub-Gaussian concentration, dominated convergence in Theorem~\ref{thm:householder}, Kluyver's Bessel integral in Corollary~\ref{cor:hadamard-exp}(2), and Gurvits's Bethe--Schrijver permanental lower bound~\eqref{eq:gurvits-bethe}---are proved analytically in Sections~4--6 citing their published sources.
+
+\section{Open Problems}\label{sec:open-problems}
+
+We conclude with three concrete open problems suggested by our results:
+
+\begin{openproblem}[Exact Bosonic Exponents and Real-vs-Complex Asymptotic Separation]
+Determine the exact values of $\gamma_{\R}$ and $\gamma_{\C}$ within $[0.300668, 0.995513]$. In particular:
+\begin{enumerate}
+  \item Does strict separation $\gamma_{\R} < \gamma_{\C}$ persist asymptotically, or does $\gamma_{\R} = \gamma_{\C}$?
+  \item Can the upper bound $1 - \kappa_*^2 \approx 0.995513$ be sharpened below $\ln 2 \approx 0.6931$ (for instance by analyzing the full parseval torus functional $\mathcal{T}_2(U) = \int_{\T^n} \prod_{i=1}^n |(Uz)_i|^2\, d\mu(z) = \sum_{\vec{s}} P_{\mathrm{bos}}(\vec{s})/\prod_j s_j!$ rather than AM--GM)?
+\end{enumerate}
+\end{openproblem}
+
+\begin{openproblem}[Exact Low-Dimensional Extremizers for $n = 4, 5, 6$]
+Our numerical optimization over $O(n)$ and $U(n)$ strongly indicates $B_{\R}(4) = B_{\C}(4) = \frac{8}{3}$ (attained by $O_4 = H_4/2$), $B_{\R}(5) = \frac{8}{3} < B_{\C}(5) \approx 2.97290$ (attained by $U_5(\theta_*)$), and $B_{\R}(6) = B_{\C}(6) = \frac{7569}{1553}$ (attained by $O_6 = \frac{1}{3}J_6 - I_6$). Give rigorous proofs of these exact finite-$n$ global maxima, and determine whether real Householder matrices $O_{2m}$ maximize $R(U)$ over $U(2m)$ for any $m \ge 4$.
+\end{openproblem}
+
+\begin{openproblem}[Sharp Exponential Decay of Hadamard Matrix Permanents]
+Corollary~\ref{cor:hadamard-exp} proves unconditionally that every real or complex Hadamard matrix satisfies $|\per(H_n)| \le (0.99355 + o(1))^n n^{n/2}$, while Sylvester Hadamard matrices exhibit $|\per(H_{16})/4^{16}|^{1/16} \approx 0.7577$ (and $R(H_{16}/4)^{1/16} \approx 1.3508$). Determine the sharp constant
+\[
+c_{\mathrm{Had}} := \limsup_{n\to\infty} \sup_{H_n} \left(\frac{|\per(H_n)|}{n^{n/2}}\right)^{1/n} \in (0,\, 0.99355],
+\]
+and determine the asymptotic growth rate of $|\per(H_{2^k})|^2 / (2^k)!$ along the Sylvester family $H_{2^k} = H_2^{\otimes k}$.
+\end{openproblem}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

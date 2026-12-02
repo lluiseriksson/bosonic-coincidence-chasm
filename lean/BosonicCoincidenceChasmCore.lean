@@ -344,15 +344,20 @@ private theorem evalPoly4_nonneg_of_allPos {x0 x1 x2 x3 : Int}
     have hrest : 0 <= evalPoly4 x0 x1 x2 x3 rest := evalPoly4_nonneg_of_allPos h0 h1 h2 h3 rest hsplit.2
     exact Int.add_nonneg hterm hrest
 
-private theorem evalPoly4_term_zero_of_eq_zero {x0 x1 x2 x3 : Int}
+def polyGet : Poly4 -> Nat -> Option (Mon4 × Int)
+  | [], _ => none
+  | h :: _, 0 => some h
+  | _ :: t, n + 1 => polyGet t n
+
+private theorem evalPoly4_term_zero_of_get {x0 x1 x2 x3 : Int}
     (h0 : 0 <= x0) (h1 : 0 <= x1) (h2 : 0 <= x2) (h3 : 0 <= x3) :
-    ∀ (p : Poly4) (m : Mon4) (k : Int),
+    ∀ (p : Poly4) (idx : Nat) (m : Mon4) (k : Int),
       allPosCoeffs p = true ->
-      (m, k) ∈ p ->
+      polyGet p idx = some (m, k) ->
       evalPoly4 x0 x1 x2 x3 p = 0 ->
       k * evalMon4 x0 x1 x2 x3 m = 0
-  | [], _, _, _, hmem, _ => by cases hmem
-  | (m', k') :: rest, m, k, hp, hmem, hzero => by
+  | [], _, _, _, _, hget, _ => by cases hget
+  | (m', k') :: rest, idx, m, k, hp, hget, hzero => by
     unfold allPosCoeffs at hp
     have hsplit := bool_and_split hp
     have hk' : 0 <= k' := int_nonneg_of_isPos hsplit.1
@@ -368,9 +373,14 @@ private theorem evalPoly4_term_zero_of_eq_zero {x0 x1 x2 x3 : Int}
     have htl0 : evalPoly4 x0 x1 x2 x3 rest = 0 := by
       rw [hhd0, Int.zero_add] at hzero
       exact hzero
-    cases hmem with
-    | head => exact hhd0
-    | tail _ hmem' => exact evalPoly4_term_zero_of_eq_zero h0 h1 h2 h3 rest m k hsplit.2 hmem' htl0
+    cases idx with
+    | zero =>
+      injection hget with hpair
+      injection hpair with hm hk_eq
+      rw [← hm, ← hk_eq]
+      exact hhd0
+    | succ idx' =>
+      exact evalPoly4_term_zero_of_get h0 h1 h2 h3 rest idx' m k hsplit.2 hget htl0
 
 /-! ### Part 1: Exact n = 2 Orthogonal / Unitary Coincidence Bound -/
 
@@ -966,33 +976,29 @@ theorem so3_equality_forces_octahedral_orbits (x y z w : Int)
       rw [Int.zero_add, hzero] at this
       exact this
     exact my_int_eq_zero_of_nonneg_le_zero hrem_nn hle
-  have hm_y6 : ((0, 6, 0, 0), 42) ∈ remPolyLit := by decide
-  have hm_zw : ((0, 0, 2, 4), 8) ∈ remPolyLit := by decide
-  have hm_xz : ((1, 0, 5, 0), 128) ∈ remPolyLit := by decide
-  have hm_xw : ((3, 0, 0, 3), 192) ∈ remPolyLit := by decide
-  have hy6 := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (0, 6, 0, 0) 42 remPolyLit_allPos hm_y6 hrem0
-  have hzw := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (0, 0, 2, 4) 8 remPolyLit_allPos hm_zw hrem0
-  have hxz := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (1, 0, 5, 0) 128 remPolyLit_allPos hm_xz hrem0
-  have hxw := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (3, 0, 0, 3) 192 remPolyLit_allPos hm_xw hrem0
+  have hy6 := evalPoly4_term_zero_of_get hx hy hz hw remPolyLit 21 (0, 6, 0, 0) 42 remPolyLit_allPos rfl hrem0
+  have hzw := evalPoly4_term_zero_of_get hx hy hz hw remPolyLit 0 (0, 0, 2, 4) 8 remPolyLit_allPos rfl hrem0
+  have hxz := evalPoly4_term_zero_of_get hx hy hz hw remPolyLit 24 (1, 0, 5, 0) 128 remPolyLit_allPos rfl hrem0
+  have hxw := evalPoly4_term_zero_of_get hx hy hz hw remPolyLit 53 (3, 0, 0, 3) 192 remPolyLit_allPos rfl hrem0
   simp only [evalMon4, Int.pow_zero, Int.pow_one, Int.one_mul, Int.mul_one] at hy6 hzw hxz hxw
   have hy0 : y = 0 := by
     cases my_int_mul_eq_zero hy6 with
-    | inl hc => exact absurd hc (by decide)
-    | inr hpow => exact int_pow_eq_zero (by decide) hpow
+    | inl hc => cases hc
+    | inr hpow => exact int_pow_eq_zero (Nat.succ_pos 5) hpow
   have hzw0 : z * w = 0 := by
     cases my_int_mul_eq_zero hzw with
-    | inl hc => exact absurd hc (by decide)
-    | inr hpow => exact int_mul_pow_eq_zero (by decide) (by decide) hpow
+    | inl hc => cases hc
+    | inr hpow => exact int_mul_pow_eq_zero (Nat.succ_pos 1) (Nat.succ_pos 3) hpow
   have hxz0 : x * z = 0 := by
     cases my_int_mul_eq_zero hxz with
-    | inl hc => exact absurd hc (by decide)
+    | inl hc => cases hc
     | inr hpow =>
       have hpow' : x ^ 1 * z ^ 5 = 0 := by simpa [Int.pow_one] using hpow
-      exact int_mul_pow_eq_zero (by decide) (by decide) hpow'
+      exact int_mul_pow_eq_zero (Nat.succ_pos 0) (Nat.succ_pos 4) hpow'
   have hxw0 : x * w = 0 := by
     cases my_int_mul_eq_zero hxw with
-    | inl hc => exact absurd hc (by decide)
-    | inr hpow => exact int_mul_pow_eq_zero (by decide) (by decide) hpow
+    | inl hc => cases hc
+    | inr hpow => exact int_mul_pow_eq_zero (Nat.succ_pos 2) (Nat.succ_pos 2) hpow
   exact ⟨hy0, hzw0, hxz0, hxw0⟩
 
 /-! ### Part 4: Torus Log-Sobolev Cubic Moment Certificate & Boson-Fermion Chasm Minimum -/
