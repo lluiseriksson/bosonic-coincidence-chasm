@@ -89,7 +89,9 @@ private theorem evalPoly4_polyCons (x0 x1 x2 x3 : Int) (m : Mon4) (k : Int) (res
   cases k with
   | ofNat n =>
     cases n with
-    | zero => simp [polyCons]
+    | zero =>
+      change evalPoly4 x0 x1 x2 x3 rest = 0 * evalMon4 x0 x1 x2 x3 m + evalPoly4 x0 x1 x2 x3 rest
+      rw [Int.zero_mul, Int.zero_add]
     | succ k' => rfl
   | negSucc n => rfl
 
@@ -280,9 +282,43 @@ private theorem evalMon4_nonneg {x0 x1 x2 x3 : Int}
   exact Int.mul_nonneg (Int.mul_nonneg (Int.mul_nonneg (int_pow_nonneg h0 m.1) (int_pow_nonneg h1 m.2.1))
     (int_pow_nonneg h2 m.2.2.1)) (int_pow_nonneg h3 m.2.2.2)
 
+def intIsPos : Int -> Bool
+  | Int.ofNat (Nat.succ _) => true
+  | _ => false
+
+private theorem int_nonneg_of_isPos {k : Int} (h : intIsPos k = true) : 0 <= k := by
+  cases k with
+  | ofNat n => exact Int.natCast_nonneg n
+  | negSucc _ => cases h
+
+private theorem my_int_eq_zero_of_nonneg_le_zero {a : Int} (h0 : 0 <= a) (h1 : a <= 0) : a = 0 := by
+  cases a with
+  | ofNat n =>
+    cases n with
+    | zero => rfl
+    | succ m =>
+      have h1' : Int.NonNeg (Int.negSucc m) := h1
+      cases h1'
+  | negSucc m =>
+    have h0' : Int.NonNeg (Int.negSucc m) := h0
+    cases h0'
+
+private theorem my_int_add_le_add {a b c d : Int} (h1 : a <= b) (h2 : c <= d) : a + c <= b + d := by
+  have hsub : 0 <= (b - a) + (d - c) := Int.add_nonneg (Int.sub_nonneg.mpr h1) (Int.sub_nonneg.mpr h2)
+  have heq : (b + d) - (a + c) = (b - a) + (d - c) := by
+    have hr := reflect_eq4 ((.v1 +ₑ .v3) -ₑ (.v0 +ₑ .v2)) ((.v1 -ₑ .v0) +ₑ (.v3 -ₑ .v2)) rfl a b c d
+    simpa [eAdd, eSub, eval4] using hr
+  rw [← heq] at hsub
+  exact Int.le_of_sub_nonneg hsub
+
+private theorem my_int_mul_le_mul_left {a b c : Int} (hc : 0 <= c) (hab : a <= b) : c * a <= c * b := by
+  have hsub : 0 <= c * (b - a) := Int.mul_nonneg hc (Int.sub_nonneg.mpr hab)
+  rw [Int.mul_sub] at hsub
+  exact Int.le_of_sub_nonneg hsub
+
 def allPosCoeffs : Poly4 -> Bool
   | [] => true
-  | (_, k) :: rest => (decide (0 < k)) && allPosCoeffs rest
+  | (_, k) :: rest => intIsPos k && allPosCoeffs rest
 
 private theorem evalPoly4_nonneg_of_allPos {x0 x1 x2 x3 : Int}
     (h0 : 0 <= x0) (h1 : 0 <= x1) (h2 : 0 <= x2) (h3 : 0 <= x3) :
@@ -290,8 +326,8 @@ private theorem evalPoly4_nonneg_of_allPos {x0 x1 x2 x3 : Int}
   | [], _ => by simp [evalPoly4]
   | (m, k) :: rest, hp => by
     unfold allPosCoeffs at hp
-    have hsplit : decide (0 < k) = true ∧ allPosCoeffs rest = true := Bool.and_eq_true_iff.mp hp
-    have hk : 0 <= k := Int.le_of_lt (of_decide_eq_true hsplit.1)
+    have hsplit : intIsPos k = true ∧ allPosCoeffs rest = true := Bool.and_eq_true_iff.mp hp
+    have hk : 0 <= k := int_nonneg_of_isPos hsplit.1
     have hterm : 0 <= k * evalMon4 x0 x1 x2 x3 m := Int.mul_nonneg hk (evalMon4_nonneg h0 h1 h2 h3 m)
     have hrest : 0 <= evalPoly4 x0 x1 x2 x3 rest := evalPoly4_nonneg_of_allPos h0 h1 h2 h3 rest hsplit.2
     exact Int.add_nonneg hterm hrest
@@ -306,17 +342,17 @@ private theorem evalPoly4_term_zero_of_eq_zero {x0 x1 x2 x3 : Int}
   | [], _, _, _, hmem, _ => by cases hmem
   | (m', k') :: rest, m, k, hp, hmem, hzero => by
     unfold allPosCoeffs at hp
-    have hsplit : decide (0 < k') = true ∧ allPosCoeffs rest = true := Bool.and_eq_true_iff.mp hp
-    have hk' : 0 <= k' := Int.le_of_lt (of_decide_eq_true hsplit.1)
+    have hsplit : intIsPos k' = true ∧ allPosCoeffs rest = true := Bool.and_eq_true_iff.mp hp
+    have hk' : 0 <= k' := int_nonneg_of_isPos hsplit.1
     have hhd : 0 <= k' * evalMon4 x0 x1 x2 x3 m' := Int.mul_nonneg hk' (evalMon4_nonneg h0 h1 h2 h3 m')
     have htl : 0 <= evalPoly4 x0 x1 x2 x3 rest := evalPoly4_nonneg_of_allPos h0 h1 h2 h3 rest hsplit.2
     simp only [evalPoly4] at hzero
     have hhd0 : k' * evalMon4 x0 x1 x2 x3 m' = 0 := by
       have hle : k' * evalMon4 x0 x1 x2 x3 m' <= 0 := by
-        have := Int.add_le_add_left htl (k' * evalMon4 x0 x1 x2 x3 m')
+        have := my_int_add_le_add (Int.le_refl (k' * evalMon4 x0 x1 x2 x3 m')) htl
         rw [Int.add_zero, hzero] at this
         exact this
-      exact Int.le_antisymm hle hhd
+      exact my_int_eq_zero_of_nonneg_le_zero hhd hle
     have htl0 : evalPoly4 x0 x1 x2 x3 rest = 0 := by
       rw [hhd0, Int.zero_add] at hzero
       exact hzero
@@ -408,7 +444,10 @@ theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
   have h4 : 1 + (-b - d) = 1 - b - d := by
     have hr := reflect_eq4 (.c 1 +ₑ (.c 0 -ₑ .v0 -ₑ .v1)) (.c 1 -ₑ .v0 -ₑ .v1) rfl b d 0 0
     simpa [eAdd, eSub, eval4] using hr
-  simpa [lhs, rhs, frob, hd02, hd12, hd20, hd21, hd22, h1, h2, h3, h4,
+  have h5 : 1 + (a + b + c + d) = 1 + a + b + c + d := by
+    have hr := reflect_eq4 (.c 1 +ₑ (.v0 +ₑ .v1 +ₑ .v2 +ₑ .v3)) (.c 1 +ₑ .v0 +ₑ .v1 +ₑ .v2 +ₑ .v3) rfl a b c d
+    simpa [eAdd, eval4] using hr
+  simpa [lhs, rhs, frob, hd02, hd12, hd20, hd21, hd22, h1, h2, h3, h4, h5,
          perm3, perm3E, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
 
 /-- Theorem 4 (Exact Zero-Sum Cubic Extremal Identity & Inequality). -/
@@ -760,9 +799,10 @@ theorem so3_quaternion_gap_identity (w x y z : Int) :
   have hFinal := reflect_eq4
     ((.poly t0SqP +ₑ .poly t1SqP +ₑ .poly t2SqP +ₑ .poly t3SqP +ₑ .poly t4SqP +ₑ .poly t5SqP) -ₑ .poly perOQ_SqP)
     (.c 8 *ₑ .poly phomQ_P) rfl w x y z
+  simp only [perm3, Phom]
   rw [← hs00, ← hs01, ← hs02, ← hs10, ← hs11, ← hs12, ← hs20, ← hs21, ← hs22, ← he1, ← he2, ← he3, ← he4]
   simp only [eAdd, eSub, eMul, eSq, ePow, eval4, Int.one_mul] at ht0 ht1 ht2 ht3 ht4 ht5 hperO hperOSq hPhom hFinal
-  simp only [perm3, Phom, Int.pow_succ, Int.pow_zero, Int.one_mul]
+  simp only [Int.pow_succ, Int.pow_zero, Int.one_mul]
   rw [ht0, ht1, ht2, ht3, ht4, ht5, hperO, hperOSq, hPhom]
   exact hFinal
 
@@ -872,10 +912,10 @@ theorem so3_equality_forces_octahedral_orbits (x y z w : Int)
   have hrem_nn := evalPoly4_nonneg_of_allPos hx hy hz hw remPolyLit remPolyLit_allPos
   have hrem0 : evalPoly4 x y z w remPolyLit = 0 := by
     have hle : evalPoly4 x y z w remPolyLit <= 0 := by
-      have := Int.add_le_add_right hsq_sum (evalPoly4 x y z w remPolyLit)
+      have := my_int_add_le_add hsq_sum (Int.le_refl (evalPoly4 x y z w remPolyLit))
       rw [Int.zero_add, hzero] at this
       exact this
-    exact Int.le_antisymm hle hrem_nn
+    exact my_int_eq_zero_of_nonneg_le_zero hrem_nn hle
   have hm_y6 : ((0, 6, 0, 0), 42) ∈ remPolyLit := by decide
   have hm_zw : ((0, 0, 2, 4), 8) ∈ remPolyLit := by decide
   have hm_xz : ((1, 0, 5, 0), 128) ∈ remPolyLit := by decide
@@ -962,12 +1002,12 @@ theorem sumCube_le_scale_sumSq (S : Int) (ps : List Int) (h : allInRange S ps) :
         simpa [lhs, rhs, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using hr
       rw [← heq] at hsub
       exact Int.le_of_sub_nonneg hsub
-    exact Int.add_le_add hterm ih'
+    exact my_int_add_le_add hterm ih'
 
 theorem sixth_moment_skewness_bound (S : Int) (ps : List Int) (h : allInRange S ps) :
     2 * S ^ 3 - 6 * S * sumSq ps + 4 * sumCube ps <= 2 * S * (S ^ 2 - sumSq ps) := by
   have hc := sumCube_le_scale_sumSq S ps h
-  have h4 : 4 * sumCube ps <= 4 * (S * sumSq ps) := Int.mul_le_mul_of_nonneg_left hc (by decide)
+  have h4 : 4 * sumCube ps <= 4 * (S * sumSq ps) := my_int_mul_le_mul_left (by decide) hc
   have hdiff : 2 * S * (S ^ 2 - sumSq ps) - (2 * S ^ 3 - 6 * S * sumSq ps + 4 * sumCube ps) =
       4 * (S * sumSq ps) - 4 * sumCube ps := by
     let lhs : Expr4 := .c 2 *ₑ .v0 *ₑ (eSq .v0 -ₑ .v1) -ₑ
