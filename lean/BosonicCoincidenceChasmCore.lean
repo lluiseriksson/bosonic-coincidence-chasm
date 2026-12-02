@@ -13,7 +13,7 @@
 
 namespace BosonicCoincidenceChasm
 
-/-! ### Part 0: Pure Structurally Recursive O(M)-Merge 4-Variable Polynomial Reflection -/
+/-! ### Part 0: Pure Constructive O(M)-Merge 4-Variable Polynomial Reflection (Zero Extra Axioms) -/
 
 abbrev Mon4 := Nat × Nat × Nat × Nat
 abbrev Poly4 := List (Mon4 × Int)
@@ -31,13 +31,26 @@ inductive Expr4 where
   | poly : Poly4 -> Expr4
   deriving Repr
 
+/-- Pure constructive Nat comparison (zero Ord / zero Classical.choice). -/
+def natCmp : Nat -> Nat -> Ordering
+  | 0, 0 => .eq
+  | 0, _ + 1 => .lt
+  | _ + 1, 0 => .gt
+  | m + 1, n + 1 => natCmp m n
+
+private theorem natCmp_eq_iff : ∀ (a b : Nat), natCmp a b = .eq -> a = b
+  | 0, 0, _ => rfl
+  | 0, _ + 1, h => by cases h
+  | _ + 1, 0, h => by cases h
+  | m + 1, n + 1, h => congrArg Nat.succ (natCmp_eq_iff m n h)
+
 def monCmp (a b : Mon4) : Ordering :=
-  match compare a.1 b.1 with
+  match natCmp a.1 b.1 with
   | .eq =>
-    match compare a.2.1 b.2.1 with
+    match natCmp a.2.1 b.2.1 with
     | .eq =>
-      match compare a.2.2.1 b.2.2.1 with
-      | .eq => compare a.2.2.2 b.2.2.2
+      match natCmp a.2.2.1 b.2.2.1 with
+      | .eq => natCmp a.2.2.2 b.2.2.2
       | o => o
     | o => o
   | o => o
@@ -64,16 +77,29 @@ def eval4 (x0 x1 x2 x3 : Int) : Expr4 -> Int
   | .mul a b => eval4 x0 x1 x2 x3 a * eval4 x0 x1 x2 x3 b
   | .poly p => evalPoly4 x0 x1 x2 x3 p
 
+/-- Pure constructor-match zero test on Int (zero BEq, zero Decidable, zero Classical.choice). -/
+def polyCons (m : Mon4) (k : Int) (rest : Poly4) : Poly4 :=
+  match k with
+  | Int.ofNat 0 => rest
+  | _ => (m, k) :: rest
+
+private theorem evalPoly4_polyCons (x0 x1 x2 x3 : Int) (m : Mon4) (k : Int) (rest : Poly4) :
+    evalPoly4 x0 x1 x2 x3 (polyCons m k rest) =
+      k * evalMon4 x0 x1 x2 x3 m + evalPoly4 x0 x1 x2 x3 rest := by
+  cases k with
+  | ofNat n =>
+    cases n with
+    | zero => simp [polyCons]
+    | succ k' => rfl
+  | negSucc n => rfl
+
 def polyMergeStep (m1 : Mon4) (k1 : Int) (r1 : Poly4) (mergeR1 : Poly4 -> Poly4) : Poly4 -> Poly4
   | [] => (m1, k1) :: r1
   | (m2, k2) :: r2 =>
     match monCmp m1 m2 with
     | .lt => (m1, k1) :: mergeR1 ((m2, k2) :: r2)
     | .gt => (m2, k2) :: polyMergeStep m1 k1 r1 mergeR1 r2
-    | .eq =>
-      match (k1 + k2 == 0) with
-      | true => mergeR1 r2
-      | false => (m1, k1 + k2) :: mergeR1 r2
+    | .eq => polyCons m1 (k1 + k2) (mergeR1 r2)
 
 def polyMerge : Poly4 -> Poly4 -> Poly4
   | [], q => q
@@ -85,17 +111,14 @@ def polyNeg : Poly4 -> Poly4
 
 def polyMulTerm (m : Mon4) (k : Int) : Poly4 -> Poly4
   | [] => []
-  | (m', k') :: rest =>
-    match (k * k' == 0) with
-    | true => polyMulTerm m k rest
-    | false => (monMul m m', k * k') :: polyMulTerm m k rest
+  | (m', k') :: rest => polyCons (monMul m m') (k * k') (polyMulTerm m k rest)
 
 def polyMul : Poly4 -> Poly4 -> Poly4
   | [], _ => []
   | (m, k) :: rest, q => polyMerge (polyMulTerm m k q) (polyMul rest q)
 
 def norm4 : Expr4 -> Poly4
-  | .c k => match k == 0 with | true => [] | false => [((0, 0, 0, 0), k)]
+  | .c k => polyCons (0, 0, 0, 0) k []
   | .v0 => [((1, 0, 0, 0), 1)]
   | .v1 => [((0, 1, 0, 0), 1)]
   | .v2 => [((0, 0, 1, 0), 1)]
@@ -123,16 +146,16 @@ private theorem monCmp_eq_iff (a b : Mon4) (h : monCmp a b = .eq) : a = b := by
   rcases a with ⟨a1, a2, a3, a4⟩
   rcases b with ⟨b1, b2, b3, b4⟩
   unfold monCmp at h
-  cases h1 : compare a1 b1 <;> rw [h1] at h
+  cases h1 : natCmp a1 b1 <;> rw [h1] at h
   · contradiction
-  · have e1 : a1 = b1 := Nat.compare_eq_eq.mp h1
-    cases h2 : compare a2 b2 <;> rw [h2] at h
+  · have e1 : a1 = b1 := natCmp_eq_iff a1 b1 h1
+    cases h2 : natCmp a2 b2 <;> rw [h2] at h
     · contradiction
-    · have e2 : a2 = b2 := Nat.compare_eq_eq.mp h2
-      cases h3 : compare a3 b3 <;> rw [h3] at h
+    · have e2 : a2 = b2 := natCmp_eq_iff a2 b2 h2
+      cases h3 : natCmp a3 b3 <;> rw [h3] at h
       · contradiction
-      · have e3 : a3 = b3 := Nat.compare_eq_eq.mp h3
-        have e4 : a4 = b4 := Nat.compare_eq_eq.mp h
+      · have e3 : a3 = b3 := natCmp_eq_iff a3 b3 h3
+        have e4 : a4 = b4 := natCmp_eq_iff a4 b4 h
         subst e1; subst e2; subst e3; subst e4; rfl
       · contradiction
     · contradiction
@@ -151,18 +174,9 @@ private theorem evalPoly4_polyMergeStep (x0 x1 x2 x3 : Int) (m1 : Mon4) (k1 : In
       ac_rfl
     · have hm : m1 = m2 := monCmp_eq_iff m1 m2 hcmp
       subst hm
-      cases hs : (k1 + k2 == 0)
-      · simp only [hs, evalPoly4, hR1, Int.add_mul]
-        ac_rfl
-      · have hs0 : k1 + k2 = 0 := beq_iff_eq.mp hs
-        simp only [hs, evalPoly4, hR1]
-        calc
-          evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2
-              = 0 * evalMon4 x0 x1 x2 x3 m1 + (evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2) := by simp
-          _ = (k1 + k2) * evalMon4 x0 x1 x2 x3 m1 + (evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2) := by rw [hs0]
-          _ = (k1 * evalMon4 x0 x1 x2 x3 m1 + evalPoly4 x0 x1 x2 x3 r1) +
-              (k2 * evalMon4 x0 x1 x2 x3 m1 + evalPoly4 x0 x1 x2 x3 r2) := by
-                rw [Int.add_mul]; ac_rfl
+      rw [evalPoly4_polyCons, hR1, Int.add_mul]
+      simp only [evalPoly4]
+      ac_rfl
     · simp only [evalPoly4]
       rw [evalPoly4_polyMergeStep x0 x1 x2 x3 m1 k1 r1 mergeR1 hR1 r2]
       ac_rfl
@@ -190,21 +204,10 @@ private theorem evalPoly4_polyMulTerm (x0 x1 x2 x3 : Int) (m : Mon4) (k : Int) (
   | nil => simp [polyMulTerm, evalPoly4]
   | cons hd tl ih =>
     rcases hd with ⟨m', k'⟩
-    unfold polyMulTerm
-    cases hp : (k * k' == 0)
-    · simp only [hp, evalPoly4, ih, evalMon4_mul, Int.mul_add]
-      have hterm : (k * k') * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') =
-          (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
-      rw [hterm]
-    · have hp0 : k * k' = 0 := beq_iff_eq.mp hp
-      simp only [hp, ih, evalPoly4, Int.mul_add]
-      have hzero : (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') = 0 := by
-        calc
-          (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m')
-              = (k * k') * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
-          _ = 0 * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') := by rw [hp0]
-          _ = 0 := Int.zero_mul _
-      rw [hzero, Int.zero_add]
+    simp only [polyMulTerm, evalPoly4_polyCons, ih, evalPoly4, evalMon4_mul, Int.mul_add]
+    have hterm : (k * k') * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') =
+        (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
+    rw [hterm]
 
 private theorem evalPoly4_polyMul (x0 x1 x2 x3 : Int) (p q : Poly4) :
     evalPoly4 x0 x1 x2 x3 (polyMul p q) =
@@ -218,12 +221,7 @@ private theorem evalPoly4_polyMul (x0 x1 x2 x3 : Int) (p q : Poly4) :
 private theorem evalPoly4_norm4 (x0 x1 x2 x3 : Int) (e : Expr4) :
     evalPoly4 x0 x1 x2 x3 (norm4 e) = eval4 x0 x1 x2 x3 e := by
   induction e with
-  | c k =>
-    unfold norm4 eval4
-    cases hk : (k == 0)
-    · simp [evalPoly4, evalMon4]
-    · have hk0 : k = 0 := beq_iff_eq.mp hk
-      simp [hk0, evalPoly4]
+  | c k => simp [norm4, eval4, evalPoly4_polyCons, evalPoly4, evalMon4]
   | v0 => simp [norm4, eval4, evalPoly4, evalMon4, Int.pow_one]
   | v1 => simp [norm4, eval4, evalPoly4, evalMon4, Int.pow_one]
   | v2 => simp [norm4, eval4, evalPoly4, evalMon4, Int.pow_one]
@@ -366,14 +364,14 @@ def b_d22P : Poly4 := [((0, 0, 0, 1), 1), ((0, 0, 1, 0), 1), ((0, 1, 0, 0), 1), 
 
 set_option maxHeartbeats 800000 in
 /-- Theorem 3 (Exact 3x3 Birkhoff Permanent Expansion):
-    For 3 B = J_3 + D (D zero row/column sums): 2 per(J_3 + D) = 12 + 3 ||D||_F^2 + 2 per(D). -/
+    For 3 B = J_3 + D (D zero row/column sums): 2 per(J_3 + D) = 12 + ||D||_F^2 + 2 per(D). -/
 theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
     2 * perm3 (1 + a) (1 + b) (1 - a - b)
               (1 + c) (1 + d) (1 - c - d)
               (1 - a - c) (1 - b - d) (1 + a + b + c + d) =
-    12 + 3 * (a ^ 2 + b ^ 2 + (-a - b) ^ 2 +
-              c ^ 2 + d ^ 2 + (-c - d) ^ 2 +
-              (-a - c) ^ 2 + (-b - d) ^ 2 + (a + b + c + d) ^ 2) +
+    12 + (a ^ 2 + b ^ 2 + (-a - b) ^ 2 +
+          c ^ 2 + d ^ 2 + (-c - d) ^ 2 +
+          (-a - c) ^ 2 + (-b - d) ^ 2 + (a + b + c + d) ^ 2) +
     2 * perm3 a b (-a - b) c d (-c - d) (-a - c) (-b - d) (a + b + c + d) := by
   have hd02 : evalPoly4 a b c d b_d02P = -a - b := by
     have h := reflect_eq4 (.poly b_d02P) (.c 0 -ₑ .v0 -ₑ .v1) rfl a b c d
@@ -395,13 +393,21 @@ theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
                                     (.c 1 +ₑ .poly b_d20P) (.c 1 +ₑ .poly b_d21P) (.c 1 +ₑ .poly b_d22P)
   let frob : Expr4 := eSq .v0 +ₑ eSq .v1 +ₑ eSq (.poly b_d02P) +ₑ eSq .v2 +ₑ eSq .v3 +ₑ eSq (.poly b_d12P) +ₑ
                       eSq (.poly b_d20P) +ₑ eSq (.poly b_d21P) +ₑ eSq (.poly b_d22P)
-  let rhs : Expr4 := .c 12 +ₑ .c 3 *ₑ frob +ₑ
+  let rhs : Expr4 := .c 12 +ₑ frob +ₑ
                      .c 2 *ₑ perm3E .v0 .v1 (.poly b_d02P) .v2 .v3 (.poly b_d12P) (.poly b_d20P) (.poly b_d21P) (.poly b_d22P)
   have h := reflect_eq4 lhs rhs rfl a b c d
-  have h1 : 1 + (-a - b) = 1 - a - b := by omega
-  have h2 : 1 + (-c - d) = 1 - c - d := by omega
-  have h3 : 1 + (-a - c) = 1 - a - c := by omega
-  have h4 : 1 + (-b - d) = 1 - b - d := by omega
+  have h1 : 1 + (-a - b) = 1 - a - b := by
+    have hr := reflect_eq4 (.c 1 +ₑ (.c 0 -ₑ .v0 -ₑ .v1)) (.c 1 -ₑ .v0 -ₑ .v1) rfl a b 0 0
+    simpa [eAdd, eSub, eval4] using hr
+  have h2 : 1 + (-c - d) = 1 - c - d := by
+    have hr := reflect_eq4 (.c 1 +ₑ (.c 0 -ₑ .v0 -ₑ .v1)) (.c 1 -ₑ .v0 -ₑ .v1) rfl c d 0 0
+    simpa [eAdd, eSub, eval4] using hr
+  have h3 : 1 + (-a - c) = 1 - a - c := by
+    have hr := reflect_eq4 (.c 1 +ₑ (.c 0 -ₑ .v0 -ₑ .v1)) (.c 1 -ₑ .v0 -ₑ .v1) rfl a c 0 0
+    simpa [eAdd, eSub, eval4] using hr
+  have h4 : 1 + (-b - d) = 1 - b - d := by
+    have hr := reflect_eq4 (.c 1 +ₑ (.c 0 -ₑ .v0 -ₑ .v1)) (.c 1 -ₑ .v0 -ₑ .v1) rfl b d 0 0
+    simpa [eAdd, eSub, eval4] using hr
   simpa [lhs, rhs, frob, hd02, hd12, hd20, hd21, hd22, h1, h2, h3, h4,
          perm3, perm3E, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
 
@@ -738,7 +744,6 @@ theorem so3_quaternion_gap_identity (w x y z : Int) :
   have he4 : evalPoly4 w x y z e4Q_P = e4F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
     have h := reflect_eq4 (.poly e4Q_P) (e4E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
     simpa [e4F, e4E, eMul, eSq, eval4, Int.pow_succ] using h
-  -- Each of the 6 products in per(O^2), proved individually in milliseconds!
   have ht0 := reflect_eq4 (.poly o00SqP *ₑ .poly o11SqP *ₑ .poly o22SqP) (.poly t0SqP) rfl w x y z
   have ht1 := reflect_eq4 (.poly o01SqP *ₑ .poly o12SqP *ₑ .poly o20SqP) (.poly t1SqP) rfl w x y z
   have ht2 := reflect_eq4 (.poly o02SqP *ₑ .poly o10SqP *ₑ .poly o21SqP) (.poly t2SqP) rfl w x y z
@@ -755,9 +760,9 @@ theorem so3_quaternion_gap_identity (w x y z : Int) :
   have hFinal := reflect_eq4
     ((.poly t0SqP +ₑ .poly t1SqP +ₑ .poly t2SqP +ₑ .poly t3SqP +ₑ .poly t4SqP +ₑ .poly t5SqP) -ₑ .poly perOQ_SqP)
     (.c 8 *ₑ .poly phomQ_P) rfl w x y z
-  simp only [eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ, Int.pow_zero, Int.one_mul] at ht0 ht1 ht2 ht3 ht4 ht5 hperO hperOSq hPhom hFinal
-  simp only [perm3, Phom, Int.pow_succ, Int.pow_zero, Int.one_mul]
   rw [← hs00, ← hs01, ← hs02, ← hs10, ← hs11, ← hs12, ← hs20, ← hs21, ← hs22, ← he1, ← he2, ← he3, ← he4]
+  simp only [eAdd, eSub, eMul, eSq, ePow, eval4, Int.one_mul] at ht0 ht1 ht2 ht3 ht4 ht5 hperO hperOSq hPhom hFinal
+  simp only [perm3, Phom, Int.pow_succ, Int.pow_zero, Int.one_mul]
   rw [ht0, ht1, ht2, ht3, ht4, ht5, hperO, hperOSq, hPhom]
   exact hFinal
 
