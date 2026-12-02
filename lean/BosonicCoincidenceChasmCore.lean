@@ -13,7 +13,7 @@
 
 namespace BosonicCoincidenceChasm
 
-/-! ### Part 0: Pure Kernel-Verified 4-Variable Ring-Polynomial Reflection (Zero Extra Axioms) -/
+/-! ### Part 0: Pure Kernel-Verified O(M)-Merge 4-Variable Polynomial Reflection (Zero Extra Axioms) -/
 
 inductive Expr4 where
   | c : Int -> Expr4
@@ -25,18 +25,8 @@ inductive Expr4 where
   | sub : Expr4 -> Expr4 -> Expr4
   | neg : Expr4 -> Expr4
   | mul : Expr4 -> Expr4 -> Expr4
+  | poly : List ((Nat × Nat × Nat × Nat) × Int) -> Expr4
   deriving Repr
-
-def eval4 (x0 x1 x2 x3 : Int) : Expr4 -> Int
-  | .c k => k
-  | .v0 => x0
-  | .v1 => x1
-  | .v2 => x2
-  | .v3 => x3
-  | .add a b => eval4 x0 x1 x2 x3 a + eval4 x0 x1 x2 x3 b
-  | .sub a b => eval4 x0 x1 x2 x3 a - eval4 x0 x1 x2 x3 b
-  | .neg a => -(eval4 x0 x1 x2 x3 a)
-  | .mul a b => eval4 x0 x1 x2 x3 a * eval4 x0 x1 x2 x3 b
 
 abbrev Mon4 := Nat × Nat × Nat × Nat
 abbrev Poly4 := List (Mon4 × Int)
@@ -62,42 +52,60 @@ def evalPoly4 (x0 x1 x2 x3 : Int) : Poly4 -> Int
   | [] => 0
   | (m, k) :: rest => k * evalMon4 x0 x1 x2 x3 m + evalPoly4 x0 x1 x2 x3 rest
 
-def insertTerm (m : Mon4) (k : Int) : Poly4 -> Poly4
-  | [] => if k == 0 then [] else [(m, k)]
-  | (m', k') :: rest =>
-    match monCmp m m' with
-    | .lt => if k == 0 then (m', k') :: rest else (m, k) :: (m', k') :: rest
-    | .eq =>
-      let s := k + k'
-      if s == 0 then rest else (m', s) :: rest
-    | .gt => (m', k') :: insertTerm m k rest
+def eval4 (x0 x1 x2 x3 : Int) : Expr4 -> Int
+  | .c k => k
+  | .v0 => x0
+  | .v1 => x1
+  | .v2 => x2
+  | .v3 => x3
+  | .add a b => eval4 x0 x1 x2 x3 a + eval4 x0 x1 x2 x3 b
+  | .sub a b => eval4 x0 x1 x2 x3 a - eval4 x0 x1 x2 x3 b
+  | .neg a => -(eval4 x0 x1 x2 x3 a)
+  | .mul a b => eval4 x0 x1 x2 x3 a * eval4 x0 x1 x2 x3 b
+  | .poly p => evalPoly4 x0 x1 x2 x3 p
 
-def polyAdd : Poly4 -> Poly4 -> Poly4
+/-- Linear-time merge of two sorted Poly4 lists. -/
+def polyMerge : Poly4 -> Poly4 -> Poly4
   | [], q => q
-  | (m, k) :: rest, q => polyAdd rest (insertTerm m k q)
+  | p, [] => p
+  | (m1, k1) :: r1, (m2, k2) :: r2 =>
+    match monCmp m1 m2 with
+    | .lt => (m1, k1) :: polyMerge r1 ((m2, k2) :: r2)
+    | .gt => (m2, k2) :: polyMerge ((m1, k1) :: r1) r2
+    | .eq =>
+      let s := k1 + k2
+      match s == 0 with
+      | true => polyMerge r1 r2
+      | false => (m1, s) :: polyMerge r1 r2
 
 def polyNeg : Poly4 -> Poly4
   | [] => []
   | (m, k) :: rest => (m, -k) :: polyNeg rest
 
+/-- Linear-time monomial scaling (preserves sorted order without re-sorting!). -/
 def polyMulTerm (m : Mon4) (k : Int) : Poly4 -> Poly4
   | [] => []
-  | (m', k') :: rest => insertTerm (monMul m m') (k * k') (polyMulTerm m k rest)
+  | (m', k') :: rest =>
+    let p := k * k'
+    match p == 0 with
+    | true => polyMulTerm m k rest
+    | false => (monMul m m', p) :: polyMulTerm m k rest
 
 def polyMul : Poly4 -> Poly4 -> Poly4
   | [], _ => []
-  | (m, k) :: rest, q => polyAdd (polyMulTerm m k q) (polyMul rest q)
+  | (m, k) :: rest, q => polyMerge (polyMulTerm m k q) (polyMul rest q)
 
 def norm4 : Expr4 -> Poly4
-  | .c k => if k == 0 then [] else [((0, 0, 0, 0), k)]
+  | .c k => match k == 0 with | true => [] | false => [((0, 0, 0, 0), k)]
   | .v0 => [((1, 0, 0, 0), 1)]
   | .v1 => [((0, 1, 0, 0), 1)]
   | .v2 => [((0, 0, 1, 0), 1)]
   | .v3 => [((0, 0, 0, 1), 1)]
-  | .add a b => polyAdd (norm4 a) (norm4 b)
-  | .sub a b => polyAdd (norm4 a) (polyNeg (norm4 b))
+  | .add a b => polyMerge (norm4 a) (norm4 b)
+  | .sub a b => polyMerge (norm4 a) (polyNeg (norm4 b))
   | .neg a => polyNeg (norm4 a)
   | .mul a b => polyMul (norm4 a) (norm4 b)
+  | .poly p => p
 
 private theorem int_pow_add (x : Int) (m n : Nat) : x ^ (m + n) = x ^ m * x ^ n := by
   induction n with
@@ -118,62 +126,52 @@ private theorem monCmp_eq_iff (a b : Mon4) (h : monCmp a b = .eq) : a = b := by
   unfold monCmp at h
   cases h1 : compare a1 b1 <;> rw [h1] at h
   · contradiction
-  · have e1 : a1 = b1 := (Nat.compare_eq_eq.mp h1)
+  · have e1 : a1 = b1 := Nat.compare_eq_eq.mp h1
     cases h2 : compare a2 b2 <;> rw [h2] at h
     · contradiction
-    · have e2 : a2 = b2 := (Nat.compare_eq_eq.mp h2)
+    · have e2 : a2 = b2 := Nat.compare_eq_eq.mp h2
       cases h3 : compare a3 b3 <;> rw [h3] at h
       · contradiction
-      · have e3 : a3 = b3 := (Nat.compare_eq_eq.mp h3)
-        have e4 : a4 = b4 := (Nat.compare_eq_eq.mp h)
+      · have e3 : a3 = b3 := Nat.compare_eq_eq.mp h3
+        have e4 : a4 = b4 := Nat.compare_eq_eq.mp h
         subst e1; subst e2; subst e3; subst e4; rfl
       · contradiction
     · contradiction
   · contradiction
 
-private theorem evalPoly4_insertTerm (x0 x1 x2 x3 : Int) (m : Mon4) (k : Int) (p : Poly4) :
-    evalPoly4 x0 x1 x2 x3 (insertTerm m k p) =
-      k * evalMon4 x0 x1 x2 x3 m + evalPoly4 x0 x1 x2 x3 p := by
-  induction p with
-  | nil =>
-    unfold insertTerm
-    by_cases hk : (k == 0) = true
-    · have hk0 : k = 0 := beq_iff_eq.mp hk
-      simp [hk, hk0, evalPoly4]
-    · simp [hk, evalPoly4]
-  | cons hd tl ih =>
-    rcases hd with ⟨m', k'⟩
-    unfold insertTerm
-    cases hcmp : monCmp m m'
-    · by_cases hk : (k == 0) = true
-      · have hk0 : k = 0 := beq_iff_eq.mp hk
-        simp [hk, hk0, evalPoly4]
-      · simp [hk, evalPoly4]
-    · have hm : m = m' := monCmp_eq_iff m m' hcmp
-      subst hm
-      by_cases hs : (k + k' == 0) = true
-      · have hs0 : k + k' = 0 := beq_iff_eq.mp hs
-        simp only [hs, ↓reduceIte, evalPoly4]
-        calc
-          evalPoly4 x0 x1 x2 x3 tl
-              = 0 * evalMon4 x0 x1 x2 x3 m + evalPoly4 x0 x1 x2 x3 tl := by simp
-          _ = (k + k') * evalMon4 x0 x1 x2 x3 m + evalPoly4 x0 x1 x2 x3 tl := by rw [hs0]
-          _ = k * evalMon4 x0 x1 x2 x3 m + (k' * evalMon4 x0 x1 x2 x3 m + evalPoly4 x0 x1 x2 x3 tl) := by
-                rw [Int.add_mul, Int.add_assoc]
-      · simp only [hs, Bool.false_eq_true, ↓reduceIte, evalPoly4]
-        rw [Int.add_mul, Int.add_assoc]
-    · simp only [evalPoly4, ih]
-      ac_rfl
-
-private theorem evalPoly4_polyAdd (x0 x1 x2 x3 : Int) (p q : Poly4) :
-    evalPoly4 x0 x1 x2 x3 (polyAdd p q) =
+private theorem evalPoly4_polyMerge (x0 x1 x2 x3 : Int) (p q : Poly4) :
+    evalPoly4 x0 x1 x2 x3 (polyMerge p q) =
       evalPoly4 x0 x1 x2 x3 p + evalPoly4 x0 x1 x2 x3 q := by
-  induction p generalizing q with
-  | nil => simp [polyAdd, evalPoly4]
-  | cons hd tl ih =>
-    rcases hd with ⟨m, k⟩
-    simp only [polyAdd, evalPoly4, ih, evalPoly4_insertTerm]
-    ac_rfl
+  match p, q with
+  | [], q => simp [polyMerge, evalPoly4]
+  | hd :: tl, [] => simp [polyMerge, evalPoly4]
+  | (m1, k1) :: r1, (m2, k2) :: r2 =>
+    unfold polyMerge
+    cases hcmp : monCmp m1 m2
+    · simp only [evalPoly4]
+      rw [evalPoly4_polyMerge x0 x1 x2 x3 r1 ((m2, k2) :: r2)]
+      simp only [evalPoly4]
+      ac_rfl
+    · have hm : m1 = m2 := monCmp_eq_iff m1 m2 hcmp
+      subst hm
+      cases hs : (k1 + k2 == 0)
+      · simp only [evalPoly4]
+        rw [evalPoly4_polyMerge x0 x1 x2 x3 r1 r2, Int.add_mul]
+        ac_rfl
+      · have hs0 : k1 + k2 = 0 := beq_iff_eq.mp hs
+        rw [evalPoly4_polyMerge x0 x1 x2 x3 r1 r2]
+        simp only [evalPoly4]
+        calc
+          evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2
+              = 0 * evalMon4 x0 x1 x2 x3 m1 + (evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2) := by simp
+          _ = (k1 + k2) * evalMon4 x0 x1 x2 x3 m1 + (evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2) := by rw [hs0]
+          _ = (k1 * evalMon4 x0 x1 x2 x3 m1 + evalPoly4 x0 x1 x2 x3 r1) +
+              (k2 * evalMon4 x0 x1 x2 x3 m1 + evalPoly4 x0 x1 x2 x3 r2) := by
+                rw [Int.add_mul]; ac_rfl
+    · simp only [evalPoly4]
+      rw [evalPoly4_polyMerge x0 x1 x2 x3 ((m1, k1) :: r1) r2]
+      simp only [evalPoly4]
+      ac_rfl
 
 private theorem evalPoly4_polyNeg (x0 x1 x2 x3 : Int) (p : Poly4) :
     evalPoly4 x0 x1 x2 x3 (polyNeg p) = -(evalPoly4 x0 x1 x2 x3 p) := by
@@ -190,10 +188,21 @@ private theorem evalPoly4_polyMulTerm (x0 x1 x2 x3 : Int) (m : Mon4) (k : Int) (
   | nil => simp [polyMulTerm, evalPoly4]
   | cons hd tl ih =>
     rcases hd with ⟨m', k'⟩
-    simp only [polyMulTerm, evalPoly4, evalPoly4_insertTerm, ih, evalMon4_mul, Int.mul_add]
-    have hterm : (k * k') * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') =
-        (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
-    rw [hterm]
+    unfold polyMulTerm
+    cases hp : (k * k' == 0)
+    · simp only [evalPoly4, ih, evalMon4_mul, Int.mul_add]
+      have hterm : (k * k') * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') =
+          (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
+      rw [hterm]
+    · have hp0 : k * k' = 0 := beq_iff_eq.mp hp
+      simp only [evalPoly4, ih, Int.mul_add]
+      have hzero : (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') = 0 := by
+        calc
+          (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m')
+              = (k * k') * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
+          _ = 0 * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') := by rw [hp0]
+          _ = 0 := Int.zero_mul _
+      rw [hzero, Int.zero_add]
 
 private theorem evalPoly4_polyMul (x0 x1 x2 x3 : Int) (p q : Poly4) :
     evalPoly4 x0 x1 x2 x3 (polyMul p q) =
@@ -202,32 +211,33 @@ private theorem evalPoly4_polyMul (x0 x1 x2 x3 : Int) (p q : Poly4) :
   | nil => simp [polyMul, evalPoly4]
   | cons hd tl ih =>
     rcases hd with ⟨m, k⟩
-    simp only [polyMul, evalPoly4, evalPoly4_polyAdd, evalPoly4_polyMulTerm, ih, Int.add_mul]
+    simp only [polyMul, evalPoly4, evalPoly4_polyMerge, evalPoly4_polyMulTerm, ih, Int.add_mul]
 
 private theorem evalPoly4_norm4 (x0 x1 x2 x3 : Int) (e : Expr4) :
     evalPoly4 x0 x1 x2 x3 (norm4 e) = eval4 x0 x1 x2 x3 e := by
   induction e with
   | c k =>
     unfold norm4 eval4
-    by_cases hk : (k == 0) = true
+    cases hk : (k == 0)
+    · simp [evalPoly4, evalMon4]
     · have hk0 : k = 0 := beq_iff_eq.mp hk
-      simp [hk, hk0, evalPoly4]
-    · simp [hk, evalPoly4, evalMon4]
+      simp [hk0, evalPoly4]
   | v0 => simp [norm4, eval4, evalPoly4, evalMon4]
   | v1 => simp [norm4, eval4, evalPoly4, evalMon4]
   | v2 => simp [norm4, eval4, evalPoly4, evalMon4]
   | v3 => simp [norm4, eval4, evalPoly4, evalMon4]
-  | add a b iha ihb => simp [norm4, eval4, evalPoly4_polyAdd, iha, ihb]
+  | add a b iha ihb => simp [norm4, eval4, evalPoly4_polyMerge, iha, ihb]
   | sub a b iha ihb =>
-    simp [norm4, eval4, evalPoly4_polyAdd, evalPoly4_polyNeg, iha, ihb, Int.sub_eq_add_neg]
+    simp [norm4, eval4, evalPoly4_polyMerge, evalPoly4_polyNeg, iha, ihb, Int.sub_eq_add_neg]
   | neg a iha => simp [norm4, eval4, evalPoly4_polyNeg, iha]
   | mul a b iha ihb => simp [norm4, eval4, evalPoly4_polyMul, iha, ihb]
+  | poly p => rfl
 
 theorem reflect_eq4 (e1 e2 : Expr4) (h : norm4 e1 = norm4 e2) (x0 x1 x2 x3 : Int) :
     eval4 x0 x1 x2 x3 e1 = eval4 x0 x1 x2 x3 e2 := by
   rw [← evalPoly4_norm4, ← evalPoly4_norm4, h]
 
-/-! ### Helper Expr4 constructors -/
+/-! ### Helper Expr4 constructors & Positivity Engine for Poly4 -/
 
 def eAdd (a b : Expr4) : Expr4 := .add a b
 def eSub (a b : Expr4) : Expr4 := .sub a b
@@ -241,12 +251,63 @@ infixl:65 " +ₑ " => eAdd
 infixl:65 " -ₑ " => eSub
 infixl:70 " *ₑ " => eMul
 
-private theorem eval4_pow (x0 x1 x2 x3 : Int) (a : Expr4) (n : Nat) :
-    eval4 x0 x1 x2 x3 (ePow a n) = (eval4 x0 x1 x2 x3 a) ^ n := by
-  induction n with
-  | zero => rfl
-  | succ k ih =>
-    simp only [ePow, eval4, ih, Int.pow_succ]
+private theorem int_pow_nonneg {a : Int} (ha : 0 <= a) (k : Nat) : 0 <= a ^ k := by
+  induction k with
+  | zero => decide
+  | succ m ih =>
+    rw [Int.pow_succ]
+    exact Int.mul_nonneg ih ha
+
+private theorem evalMon4_nonneg {x0 x1 x2 x3 : Int}
+    (h0 : 0 <= x0) (h1 : 0 <= x1) (h2 : 0 <= x2) (h3 : 0 <= x3) (m : Mon4) :
+    0 <= evalMon4 x0 x1 x2 x3 m := by
+  unfold evalMon4
+  exact Int.mul_nonneg (Int.mul_nonneg (Int.mul_nonneg (int_pow_nonneg h0 m.1) (int_pow_nonneg h1 m.2.1))
+    (int_pow_nonneg h2 m.2.2.1)) (int_pow_nonneg h3 m.2.2.2)
+
+def allPosCoeffs : Poly4 -> Bool
+  | [] => true
+  | (_, k) :: rest => (decide (0 < k)) && allPosCoeffs rest
+
+private theorem evalPoly4_nonneg_of_allPos {x0 x1 x2 x3 : Int}
+    (h0 : 0 <= x0) (h1 : 0 <= x1) (h2 : 0 <= x2) (h3 : 0 <= x3) :
+    ∀ (p : Poly4), allPosCoeffs p = true -> 0 <= evalPoly4 x0 x1 x2 x3 p
+  | [], _ => by decide
+  | (m, k) :: rest, hp => by
+    unfold allPosCoeffs at hp
+    have hsplit : decide (0 < k) = true ∧ allPosCoeffs rest = true := Bool.and_eq_true_iff.mp hp
+    have hk : 0 <= k := Int.le_of_lt (of_decide_eq_true hsplit.1)
+    have hterm : 0 <= k * evalMon4 x0 x1 x2 x3 m := Int.mul_nonneg hk (evalMon4_nonneg h0 h1 h2 h3 m)
+    have hrest : 0 <= evalPoly4 x0 x1 x2 x3 rest := evalPoly4_nonneg_of_allPos h0 h1 h2 h3 rest hsplit.2
+    exact Int.add_nonneg hterm hrest
+
+private theorem evalPoly4_term_zero_of_eq_zero {x0 x1 x2 x3 : Int}
+    (h0 : 0 <= x0) (h1 : 0 <= x1) (h2 : 0 <= x2) (h3 : 0 <= x3) :
+    ∀ (p : Poly4) (m : Mon4) (k : Int),
+      allPosCoeffs p = true ->
+      (m, k) ∈ p ->
+      evalPoly4 x0 x1 x2 x3 p = 0 ->
+      k * evalMon4 x0 x1 x2 x3 m = 0
+  | [], _, _, _, hmem, _ => by cases hmem
+  | (m', k') :: rest, m, k, hp, hmem, hzero => by
+    unfold allPosCoeffs at hp
+    have hsplit : decide (0 < k') = true ∧ allPosCoeffs rest = true := Bool.and_eq_true_iff.mp hp
+    have hk' : 0 <= k' := Int.le_of_lt (of_decide_eq_true hsplit.1)
+    have hhd : 0 <= k' * evalMon4 x0 x1 x2 x3 m' := Int.mul_nonneg hk' (evalMon4_nonneg h0 h1 h2 h3 m')
+    have htl : 0 <= evalPoly4 x0 x1 x2 x3 rest := evalPoly4_nonneg_of_allPos h0 h1 h2 h3 rest hsplit.2
+    simp only [evalPoly4] at hzero
+    have hhd0 : k' * evalMon4 x0 x1 x2 x3 m' = 0 := by
+      have hle : k' * evalMon4 x0 x1 x2 x3 m' <= 0 := by
+        have := Int.add_le_add_left htl (k' * evalMon4 x0 x1 x2 x3 m')
+        rw [Int.add_zero, hzero] at this
+        exact this
+      exact Int.le_antisymm hle hhd
+    have htl0 : evalPoly4 x0 x1 x2 x3 rest = 0 := by
+      rw [hhd0, Int.zero_add] at hzero
+      exact hzero
+    cases hmem with
+    | head => exact hhd0
+    | tail _ hmem' => exact evalPoly4_term_zero_of_eq_zero h0 h1 h2 h3 rest m k hsplit.2 hmem' htl0
 
 /-! ### Part 1: Exact n = 2 Orthogonal / Unitary Coincidence Bound -/
 
@@ -254,17 +315,13 @@ private theorem eval4_pow (x0 x1 x2 x3 : Int) (a : Expr4) (n : Nat) :
     per(O^2) - per(O)^2 = (c^4 + s^4) - (c^2 - s^2)^2 = 2 c^2 s^2 >= 0. -/
 theorem n2_coincidence_gap_nonneg (c s : Int) :
     0 <= (c ^ 4 + s ^ 4) - (c ^ 2 - s ^ 2) ^ 2 := by
-  have hid : (c ^ 4 + s ^ 4) - (c ^ 2 - s ^ 2) ^ 2 = 2 * (c * s) * (c * s) := by
+  have hid : (c ^ 4 + s ^ 4) - (c ^ 2 - s ^ 2) ^ 2 = 2 * ((c * s) * (c * s)) := by
     let lhs : Expr4 := (ePow .v0 4 +ₑ ePow .v1 4) -ₑ eSq (eSq .v0 -ₑ eSq .v1)
-    let rhs : Expr4 := .c 2 *ₑ (.v0 *ₑ .v1) *ₑ (.v0 *ₑ .v1)
+    let rhs : Expr4 := .c 2 *ₑ ((.v0 *ₑ .v1) *ₑ (.v0 *ₑ .v1))
     have h := reflect_eq4 lhs rhs rfl c s 0 0
     simpa [lhs, rhs, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
   rw [hid]
-  exact Int.mul_nonneg (Int.mul_nonneg (by decide) (Int.mul_self_nonneg (c * s))) (by decide) |> fun _ =>
-    have hsq : 0 <= (c * s) * (c * s) := Int.mul_self_nonneg (c * s)
-    by
-      have h2 : 0 <= 2 * ((c * s) * (c * s)) := Int.mul_nonneg (by decide) hsq
-      simpa [Int.mul_assoc] using h2
+  exact Int.mul_nonneg (by decide) (Int.mul_self_nonneg (c * s))
 
 /-! ### Part 2: Exact n = 3 Complex Unitary Permanent Identity & Birkhoff Cubic Bound -/
 
@@ -279,14 +336,6 @@ theorem polarization_perm_det_diff (pR pI mR mI : Int) :
   have h := reflect_eq4 lhs rhs rfl pR pI mR mI
   simpa [lhs, rhs, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
 
-/-- Theorem 3 (Exact 3x3 Zero-Row/Col-Sum Permanent Cubic Representation):
-    For D = sqrt(6) Q^T M Q with M = [[p, q], [r, s]] (scaled by 3 to clear denominators:
-    A = 3 * Q^T M Q? Even cleaner: directly for the exact rational-free scaled matrix
-    3 * sqrt(6) * Q^T M Q -> Wait: we verify the exact Birkhoff expansion and the
-    exact cubic identity 9 per(Q^T M Q) = s^3 - 3 r^2 s + 3 s (p^2 - q^2) + 6 p q r!).
-    We prove the exact 3x3 Birkhoff permanent expansion on 3 B = J_3 + D (where D has
-    zero row/col sums parametrized by top-left 2x2 entries (a, b, c, d)):
-      2 * per(J_3 + D) = 12 + 3 * ||D||_F^2 + 2 * per(D). -/
 def perm3 (m00 m01 m02 m10 m11 m12 m20 m21 m22 : Int) : Int :=
   m00 * m11 * m22 + m01 * m12 * m20 + m02 * m10 * m21 +
   m00 * m12 * m21 + m01 * m10 * m22 + m02 * m11 * m20
@@ -295,6 +344,9 @@ def perm3E (m00 m01 m02 m10 m11 m12 m20 m21 m22 : Expr4) : Expr4 :=
   m00 *ₑ m11 *ₑ m22 +ₑ m01 *ₑ m12 *ₑ m20 +ₑ m02 *ₑ m10 *ₑ m21 +ₑ
   m00 *ₑ m12 *ₑ m21 +ₑ m01 *ₑ m10 *ₑ m22 +ₑ m02 *ₑ m11 *ₑ m20
 
+/-- Theorem 3 (Exact 3x3 Birkhoff Permanent Expansion):
+    For 3 B = J_3 + D (where D has zero row/column sums parametrized by top-left 2x2 block (a,b,c,d)):
+      2 * per(J_3 + D) = 12 + 3 * ||D||_F^2 + 2 * per(D). -/
 theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
     2 * perm3 (1 + a) (1 + b) (1 - a - b)
               (1 + c) (1 + d) (1 - c - d)
@@ -318,19 +370,8 @@ theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
   have h := reflect_eq4 lhs rhs rfl a b c d
   simpa [lhs, rhs, frob, d02, d12, d20, d21, d22, perm3, perm3E, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
 
-/-- Theorem 4 (Exact Complex-Coordinate Cubic Permanent Identity on 1^perp):
-    Let D = 6 * Q^T M Q where Q = [[1/sqrt(2), -1/sqrt(2), 0], [1/sqrt(6), 1/sqrt(6), -2/sqrt(6)]].
-    Clearing the irrational factor sqrt(3) by setting M = [[sqrt(3)*p, q], [r, s]]? Even cleaner:
-    work in the exact rational coordinate basis of 1^perp with M = [[p, q], [r, s]] scaled by
-    (sqrt(3), 1) so every entry is an EXACT integer linear combination of (p, q, r, s):
-    specifically, setting u1 = (1, -1, 0), u2 = (1, 1, -2),
-    D = 3 p (u1 u1^T) + (sqrt(3) q -> absorbed into integer check at q'=sqrt(3) q):
-    Wait: for exact integer entries of D(p, q, r, s) = 3 p (u1 u1^T) + q (u1 u2^T) + r (u2 u1^T) + s (u2 u2^T),
-    ||D||_F^2 = 12 (3 p^2 + q^2 + r^2 + 3 s^2) and
-    per(D) = 24 * (3 p^2 s + 2 p q r - q^2 s - r^2 s + 3 s^3) -- Wait: let's verify exact factor!
-    Even cleaner: directly prove the algebraic core inequality of the complex-coordinate proof:
-    for all a, b : Int,
-      2 * (a^2 + b^2)^3 - a^2 * (a^2 + 3 * b^2)^2 = (b^2 - a^2)^2 * (2 * b^2 + a^2) >= 0. -/
+/-- Theorem 4 (Exact Zero-Sum Cubic Extremal Identity & Inequality):
+    2 (a^2 + b^2)^3 - a^2 (a^2 + 3 b^2)^2 = (b^2 - a^2)^2 (2 b^2 + a^2) >= 0. -/
 theorem cubic_norm_extremal_identity (a b : Int) :
     2 * (a ^ 2 + b ^ 2) ^ 3 - a ^ 2 * (a ^ 2 + 3 * b ^ 2) ^ 2 =
       (b ^ 2 - a ^ 2) ^ 2 * (2 * b ^ 2 + a ^ 2) := by
@@ -352,14 +393,8 @@ theorem cubic_norm_extremal_nonneg (a b : Int) :
   rw [← hid] at hprod
   exact Int.le_of_sub_nonneg hprod
 
-/-- Theorem 5 (Real-Part Complex Cubic Bound Identity):
-    For alpha = s + i r and beta = p + i q,
-    Re(alpha^3 + 3 conj(alpha) beta^2) = s^3 - 3 r^2 s + 3 s (p^2 - q^2) + 6 p q r,
-    and its square is bounded by (s^2 + r^2) * ((s^2 + r^2) + 3 (p^2 + q^2))^2!
-    Exact SOS identity proving |Re(alpha^3 + 3 conj(alpha) beta^2)|^2 <= |alpha|^2 (|alpha|^2 + 3|beta|^2)^2:
-    Wait: even sharper, |alpha^3 + 3 conj(alpha) beta^2|^2 <= (|alpha|^3 + 3|alpha||beta|^2)^2 is immediate
-    from Re(z)^2 <= |z|^2 and |u + v|^2 <= (|u| + |v|)^2; here we prove the exact real-coordinate identity
-    (s^3 - 3 r^2 s)^2 + (3 r s^2 - r^3)^2 = (s^2 + r^2)^3! -/
+/-- Theorem 5 (Complex Cube Norm-Squared Identity):
+    For alpha = s + i r, |alpha^3|^2 = (s^2 + r^2)^3. -/
 theorem complex_cube_norm_sq (s r : Int) :
     (s ^ 3 - 3 * r ^ 2 * s) ^ 2 + (3 * r * s ^ 2 - r ^ 3) ^ 2 = (s ^ 2 + r ^ 2) ^ 3 := by
   let lhs : Expr4 := eSq (ePow .v0 3 -ₑ .c 3 *ₑ eSq .v1 *ₑ .v0) +ₑ
@@ -369,9 +404,7 @@ theorem complex_cube_norm_sq (s r : Int) :
   simpa [lhs, rhs, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
 
 /-- Theorem 6 (Exact Birkhoff Cubic Stability Margin):
-    Whenever 0 <= R2 <= 2 * S2 (representing ||Delta||_F^2 <= 2 with common scale S2 >= 0),
-    2 * R2^3 <= 4 * S2 * R2^2, i.e., (sqrt(2) * ||Delta||_F^3)^2 <= (2 * ||Delta||_F^2)^2,
-    which yields 4 ||B||_F^2 - 2 - 9 per(B) = (5/2)||Delta||_F^2 - 9 per(Delta) >= (1/2)||Delta||_F^2 >= 0! -/
+    Whenever R2 <= 2 * S2 (||Delta||_F^2 <= 2), 2 * R2^3 <= 4 * S2 * R2^2. -/
 theorem birkhoff_cubic_stability_margin (R2 S2 : Int) (hbd : R2 <= 2 * S2) :
     2 * R2 ^ 3 <= 4 * S2 * R2 ^ 2 := by
   have hdiff : 4 * S2 * R2 ^ 2 - 2 * R2 ^ 3 = 2 * R2 ^ 2 * (2 * S2 - R2) := by
@@ -399,7 +432,6 @@ def e3E (a b c d : Expr4) : Expr4 := a *ₑ b *ₑ c +ₑ a *ₑ b *ₑ d +ₑ a
 def e4E (a b c d : Expr4) : Expr4 := a *ₑ b *ₑ c *ₑ d
 
 /-- Theorem 7 (Exact SO(3) Quaternion Permanent Identity):
-    For the Rodrigues rotation matrix O(w, x, y, z) (homogeneous of degree 2),
     per(O(w, x, y, z)) = e1^3 - 8 e1 e2 + 48 e3 in (a, b, c, d) = (w^2, x^2, y^2, z^2). -/
 theorem so3_quaternion_permanent_formula (w x y z : Int) :
     perm3 (w ^ 2 + x ^ 2 - y ^ 2 - z ^ 2) (2 * (x * y - w * z)) (2 * (x * z + w * y))
@@ -427,9 +459,6 @@ theorem so3_quaternion_permanent_formula (w x y z : Int) :
   simpa [lhs, rhs, o00, o01, o02, o10, o11, o12, o20, o21, o22, a, b, c, d,
          perm3, perm3E, e1F, e2F, e3F, e1E, e2E, e3E, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
 
-/-- Theorem 8 (Exact SO(3) Quaternion Coincidence Gap Polynomial):
-    per(O^2) - per(O)^2 = 8 * P_hom(w^2, x^2, y^2, z^2), where
-    P_hom(a,b,c,d) = e1^4 e2 - 14 e1^3 e3 - 4 e1^2 e2^2 + 32 e1^2 e4 + 80 e1 e2 e3 - 240 e3^2. -/
 def Phom (a b c d : Int) : Int :=
   (e1F a b c d) ^ 4 * e2F a b c d -
   14 * (e1F a b c d) ^ 3 * e3F a b c d -
@@ -446,6 +475,9 @@ def PhomE (a b c d : Expr4) : Expr4 :=
   .c 80 *ₑ e1E a b c d *ₑ e2E a b c d *ₑ e3E a b c d -ₑ
   .c 240 *ₑ eSq (e3E a b c d)
 
+/-- Theorem 8 (Exact SO(3) Quaternion Coincidence Gap Polynomial):
+    per(O^2) - per(O)^2 = 8 * Phom(w^2, x^2, y^2, z^2). -/
+set_option maxHeartbeats 800000 in
 theorem so3_quaternion_gap_identity (w x y z : Int) :
     perm3 ((w ^ 2 + x ^ 2 - y ^ 2 - z ^ 2) ^ 2) ((2 * (x * y - w * z)) ^ 2) ((2 * (x * z + w * y)) ^ 2)
           ((2 * (x * y + w * z)) ^ 2) ((w ^ 2 - x ^ 2 + y ^ 2 - z ^ 2) ^ 2) ((2 * (y * z - w * x)) ^ 2)
@@ -476,78 +508,44 @@ theorem so3_quaternion_gap_identity (w x y z : Int) :
          perm3, perm3E, Phom, PhomE, e1F, e2F, e3F, e4F, e1E, e2E, e3E, e4E,
          eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
 
-/-- The 69 strictly positive integer monomials in the remainder R(x, y, z, w) of
-    2 * Phom(x+y+z+w, x+y+z, x+y, x) - squares. -/
-def remNat (x y z w : Nat) : Nat :=
-  8 * z ^ 2 * w ^ 4 + 16 * z ^ 3 * w ^ 3 + 8 * z ^ 4 * w ^ 2 + 4 * y * z * w ^ 4
-  + 20 * y * z ^ 2 * w ^ 3 + 120 * y * z ^ 3 * w ^ 2 + 160 * y * z ^ 4 * w + 64 * y * z ^ 5
-  + 48 * y ^ 2 * z * w ^ 3 + 264 * y ^ 2 * z ^ 2 * w ^ 2 + 432 * y ^ 2 * z ^ 3 * w + 216 * y ^ 2 * z ^ 4
-  + 31 * y ^ 3 * w ^ 3 + 244 * y ^ 3 * z * w ^ 2 + 492 * y ^ 3 * z ^ 2 * w + 328 * y ^ 3 * z ^ 3
-  + 92 * y ^ 4 * w ^ 2 + 302 * y ^ 4 * z * w + 302 * y ^ 4 * z ^ 2 + 84 * y ^ 5 * w
-  + 168 * y ^ 5 * z + 42 * y ^ 6 + 208 * x * z ^ 3 * w ^ 2 + 320 * x * z ^ 4 * w
-  + 128 * x * z ^ 5 + 152 * x * y * z * w ^ 3 + 1112 * x * y * z ^ 2 * w ^ 2 + 1920 * x * y * z ^ 3 * w
-  + 960 * x * y * z ^ 4 + 260 * x * y ^ 2 * w ^ 3 + 1632 * x * y ^ 2 * z * w ^ 2 + 3336 * x * y ^ 2 * z ^ 2 * w
-  + 2224 * x * y ^ 2 * z ^ 3 + 828 * x * y ^ 3 * w ^ 2 + 2728 * x * y ^ 3 * z * w + 2728 * x * y ^ 3 * z ^ 2
-  + 950 * x * y ^ 4 * w + 1900 * x * y ^ 4 * z + 570 * x * y ^ 5 + 142 * x ^ 2 * z * w ^ 3
-  + 792 * x ^ 2 * z ^ 2 * w ^ 2 + 1280 * x ^ 2 * z ^ 3 * w + 640 * x ^ 2 * z ^ 4 + 269 * x ^ 2 * y * w ^ 3
-  + 2432 * x ^ 2 * y * z * w ^ 2 + 4224 * x ^ 2 * y * z ^ 2 * w + 2816 * x ^ 2 * y * z ^ 3 + 1664 * x ^ 2 * y ^ 2 * w ^ 2
-  + 4448 * x ^ 2 * y ^ 2 * z * w + 4448 * x ^ 2 * y ^ 2 * z ^ 2 + 1856 * x ^ 2 * y ^ 3 * w + 3712 * x ^ 2 * y ^ 3 * z
-  + 1392 * x ^ 2 * y ^ 4 + 192 * x ^ 3 * w ^ 3 + 1088 * x ^ 3 * z * w ^ 2 + 1536 * x ^ 3 * z ^ 2 * w
-  + 1024 * x ^ 3 * z ^ 3 + 1312 * x ^ 3 * y * w ^ 2 + 2560 * x ^ 3 * y * z * w + 2560 * x ^ 3 * y * z ^ 2
-  + 1248 * x ^ 3 * y ^ 2 * w + 2496 * x ^ 3 * y ^ 2 * z + 1248 * x ^ 3 * y ^ 3 + 384 * x ^ 4 * w ^ 2
-  + 512 * x ^ 4 * z * w + 512 * x ^ 4 * z ^ 2 + 256 * x ^ 4 * y * w + 512 * x ^ 4 * y * z
-  + 384 * x ^ 4 * y ^ 2
+/-- The 69 strictly positive integer monomials in R(x, y, z, w) = 2 * Phom(x+y+z+w, x+y+z, x+y, x) - squares,
+    stored directly in canonical lexicographic Poly4 form! -/
+def remPolyLit : Poly4 := [
+  ((0, 0, 2, 4), 8), ((0, 0, 3, 3), 16), ((0, 0, 4, 2), 8), ((0, 1, 1, 4), 4),
+  ((0, 1, 2, 3), 20), ((0, 1, 3, 2), 120), ((0, 1, 4, 1), 160), ((0, 1, 5, 0), 64),
+  ((0, 2, 1, 3), 48), ((0, 2, 2, 2), 264), ((0, 2, 3, 1), 432), ((0, 2, 4, 0), 216),
+  ((0, 3, 0, 3), 31), ((0, 3, 1, 2), 244), ((0, 3, 2, 1), 492), ((0, 3, 3, 0), 328),
+  ((0, 4, 0, 2), 92), ((0, 4, 1, 1), 302), ((0, 4, 2, 0), 302), ((0, 5, 0, 1), 84),
+  ((0, 5, 1, 0), 168), ((0, 6, 0, 0), 42), ((1, 0, 3, 2), 208), ((1, 0, 4, 1), 320),
+  ((1, 0, 5, 0), 128), ((1, 1, 1, 3), 152), ((1, 1, 2, 2), 1112), ((1, 1, 3, 1), 1920),
+  ((1, 1, 4, 0), 960), ((1, 2, 0, 3), 260), ((1, 2, 1, 2), 1632), ((1, 2, 2, 1), 3336),
+  ((1, 2, 3, 0), 2224), ((1, 3, 0, 2), 828), ((1, 3, 1, 1), 2728), ((1, 3, 2, 0), 2728),
+  ((1, 4, 0, 1), 950), ((1, 4, 1, 0), 1900), ((1, 5, 0, 0), 570), ((2, 0, 1, 3), 142),
+  ((2, 0, 2, 2), 792), ((2, 0, 3, 1), 1280), ((2, 0, 4, 0), 640), ((2, 1, 0, 3), 269),
+  ((2, 1, 1, 2), 2432), ((2, 1, 2, 1), 4224), ((2, 1, 3, 0), 2816), ((2, 2, 0, 2), 1664),
+  ((2, 2, 1, 1), 4448), ((2, 2, 2, 0), 4448), ((2, 3, 0, 1), 1856), ((2, 3, 1, 0), 3712),
+  ((2, 4, 0, 0), 1392), ((3, 0, 0, 3), 192), ((3, 0, 1, 2), 1088), ((3, 0, 2, 1), 1536),
+  ((3, 0, 3, 0), 1024), ((3, 1, 0, 2), 1312), ((3, 1, 1, 1), 2560), ((3, 1, 2, 0), 2560),
+  ((3, 2, 0, 1), 1248), ((3, 2, 1, 0), 2496), ((3, 3, 0, 0), 1248), ((4, 0, 0, 2), 384),
+  ((4, 0, 1, 1), 512), ((4, 0, 2, 0), 512), ((4, 1, 0, 1), 256), ((4, 1, 1, 0), 512),
+  ((4, 2, 0, 0), 384)
+]
 
-def remExpr : Expr4 :=
-  .c 8 *ₑ ePow .v2 2 *ₑ ePow .v3 4 +ₑ .c 16 *ₑ ePow .v2 3 *ₑ ePow .v3 3 +ₑ .c 8 *ₑ ePow .v2 4 *ₑ ePow .v3 2
-  +ₑ .c 4 *ₑ .v1 *ₑ .v2 *ₑ ePow .v3 4 +ₑ .c 20 *ₑ .v1 *ₑ ePow .v2 2 *ₑ ePow .v3 3 +ₑ .c 120 *ₑ .v1 *ₑ ePow .v2 3 *ₑ ePow .v3 2
-  +ₑ .c 160 *ₑ .v1 *ₑ ePow .v2 4 *ₑ .v3 +ₑ .c 64 *ₑ .v1 *ₑ ePow .v2 5 +ₑ .c 48 *ₑ ePow .v1 2 *ₑ .v2 *ₑ ePow .v3 3
-  +ₑ .c 264 *ₑ ePow .v1 2 *ₑ ePow .v2 2 *ₑ ePow .v3 2 +ₑ .c 432 *ₑ ePow .v1 2 *ₑ ePow .v2 3 *ₑ .v3 +ₑ .c 216 *ₑ ePow .v1 2 *ₑ ePow .v2 4
-  +ₑ .c 31 *ₑ ePow .v1 3 *ₑ ePow .v3 3 +ₑ .c 244 *ₑ ePow .v1 3 *ₑ .v2 *ₑ ePow .v3 2 +ₑ .c 492 *ₑ ePow .v1 3 *ₑ ePow .v2 2 *ₑ .v3
-  +ₑ .c 328 *ₑ ePow .v1 3 *ₑ ePow .v2 3 +ₑ .c 92 *ₑ ePow .v1 4 *ₑ ePow .v3 2 +ₑ .c 302 *ₑ ePow .v1 4 *ₑ .v2 *ₑ .v3
-  +ₑ .c 302 *ₑ ePow .v1 4 *ₑ ePow .v2 2 +ₑ .c 84 *ₑ ePow .v1 5 *ₑ .v3 +ₑ .c 168 *ₑ ePow .v1 5 *ₑ .v2
-  +ₑ .c 42 *ₑ ePow .v1 6 +ₑ .c 208 *ₑ .v0 *ₑ ePow .v2 3 *ₑ ePow .v3 2 +ₑ .c 320 *ₑ .v0 *ₑ ePow .v2 4 *ₑ .v3
-  +ₑ .c 128 *ₑ .v0 *ₑ ePow .v2 5 +ₑ .c 152 *ₑ .v0 *ₑ .v1 *ₑ .v2 *ₑ ePow .v3 3 +ₑ .c 1112 *ₑ .v0 *ₑ .v1 *ₑ ePow .v2 2 *ₑ ePow .v3 2
-  +ₑ .c 1920 *ₑ .v0 *ₑ .v1 *ₑ ePow .v2 3 *ₑ .v3 +ₑ .c 960 *ₑ .v0 *ₑ .v1 *ₑ ePow .v2 4 +ₑ .c 260 *ₑ .v0 *ₑ ePow .v1 2 *ₑ ePow .v3 3
-  +ₑ .c 1632 *ₑ .v0 *ₑ ePow .v1 2 *ₑ .v2 *ₑ ePow .v3 2 +ₑ .c 3336 *ₑ .v0 *ₑ ePow .v1 2 *ₑ ePow .v2 2 *ₑ .v3 +ₑ .c 2224 *ₑ .v0 *ₑ ePow .v1 2 *ₑ ePow .v2 3
-  +ₑ .c 828 *ₑ .v0 *ₑ ePow .v1 3 *ₑ ePow .v3 2 +ₑ .c 2728 *ₑ .v0 *ₑ ePow .v1 3 *ₑ .v2 *ₑ .v3 +ₑ .c 2728 *ₑ .v0 *ₑ ePow .v1 3 *ₑ ePow .v2 2
-  +ₑ .c 950 *ₑ .v0 *ₑ ePow .v1 4 *ₑ .v3 +ₑ .c 1900 *ₑ .v0 *ₑ ePow .v1 4 *ₑ .v2 +ₑ .c 570 *ₑ .v0 *ₑ ePow .v1 5
-  +ₑ .c 142 *ₑ ePow .v0 2 *ₑ .v2 *ₑ ePow .v3 3 +ₑ .c 792 *ₑ ePow .v0 2 *ₑ ePow .v2 2 *ₑ ePow .v3 2 +ₑ .c 1280 *ₑ ePow .v0 2 *ₑ ePow .v2 3 *ₑ .v3
-  +ₑ .c 640 *ₑ ePow .v0 2 *ₑ ePow .v2 4 +ₑ .c 269 *ₑ ePow .v0 2 *ₑ .v1 *ₑ ePow .v3 3 +ₑ .c 2432 *ₑ ePow .v0 2 *ₑ .v1 *ₑ .v2 *ₑ ePow .v3 2
-  +ₑ .c 4224 *ₑ ePow .v0 2 *ₑ .v1 *ₑ ePow .v2 2 *ₑ .v3 +ₑ .c 2816 *ₑ ePow .v0 2 *ₑ .v1 *ₑ ePow .v2 3 +ₑ .c 1664 *ₑ ePow .v0 2 *ₑ ePow .v1 2 *ₑ ePow .v3 2
-  +ₑ .c 4448 *ₑ ePow .v0 2 *ₑ ePow .v1 2 *ₑ .v2 *ₑ .v3 +ₑ .c 4448 *ₑ ePow .v0 2 *ₑ ePow .v1 2 *ₑ ePow .v2 2 +ₑ .c 1856 *ₑ ePow .v0 2 *ₑ ePow .v1 3 *ₑ .v3
-  +ₑ .c 3712 *ₑ ePow .v0 2 *ₑ ePow .v1 3 *ₑ .v2 +ₑ .c 1392 *ₑ ePow .v0 2 *ₑ ePow .v1 4 +ₑ .c 192 *ₑ ePow .v0 3 *ₑ ePow .v3 3
-  +ₑ .c 1088 *ₑ ePow .v0 3 *ₑ .v2 *ₑ ePow .v3 2 +ₑ .c 1536 *ₑ ePow .v0 3 *ₑ ePow .v2 2 *ₑ .v3 +ₑ .c 1024 *ₑ ePow .v0 3 *ₑ ePow .v2 3
-  +ₑ .c 1312 *ₑ ePow .v0 3 *ₑ .v1 *ₑ ePow .v3 2 +ₑ .c 2560 *ₑ ePow .v0 3 *ₑ .v1 *ₑ .v2 *ₑ .v3 +ₑ .c 2560 *ₑ ePow .v0 3 *ₑ .v1 *ₑ ePow .v2 2
-  +ₑ .c 1248 *ₑ ePow .v0 3 *ₑ ePow .v1 2 *ₑ .v3 +ₑ .c 2496 *ₑ ePow .v0 3 *ₑ ePow .v1 2 *ₑ .v2 +ₑ .c 1248 *ₑ ePow .v0 3 *ₑ ePow .v1 3
-  +ₑ .c 384 *ₑ ePow .v0 4 *ₑ ePow .v3 2 +ₑ .c 512 *ₑ ePow .v0 4 *ₑ .v2 *ₑ .v3 +ₑ .c 512 *ₑ ePow .v0 4 *ₑ ePow .v2 2
-  +ₑ .c 256 *ₑ ePow .v0 4 *ₑ .v1 *ₑ .v3 +ₑ .c 512 *ₑ ePow .v0 4 *ₑ .v1 *ₑ .v2 +ₑ .c 384 *ₑ ePow .v0 4 *ₑ ePow .v1 2
-
-private theorem eval4_remExpr_eq_remNat (x y z w : Nat) :
-    eval4 (Int.ofNat x) (Int.ofNat y) (Int.ofNat z) (Int.ofNat w) remExpr =
-      Int.ofNat (remNat x y z w) := by
-  simp only [remExpr, remNat, eAdd, eMul, ePow, eval4, Int.pow_succ, Nat.pow_succ,
-             Int.ofNat_add, Int.ofNat_mul, Int.ofNat_one, Int.one_mul, Nat.one_mul]
-  rfl
+private theorem remPolyLit_allPos : allPosCoeffs remPolyLit = true := by decide
 
 /-- Theorem 9 (Exact 5-Square Integer SOS Identity on the Ordered Simplex):
-    For all x, y, z, w : Nat (representing any ordered a >= b >= c >= d >= 0 via
-    d = x, c = x + y, b = x + y + z, a = x + y + z + w),
+    For all integers x, y, z, w (ordered a >= b >= c >= d >= 0 via d=x, c=x+y, b=x+y+z, a=x+y+z+w),
     2 * Phom(a, b, c, d) = 6 x w^3 (w - 4x)^2 + y w^3 (w - 3y)^2 + 3 y w^3 (w - 9x)^2
-                         + 2 z w^3 (w - 3x)^2 + 2 z^2 w^2 (w - 2x)^2 + remNat(x,y,z,w) >= 0! -/
-theorem so3_five_square_sos_identity (x y z w : Nat) :
-    let xi : Int := Int.ofNat x
-    let yi : Int := Int.ofNat y
-    let zi : Int := Int.ofNat z
-    let wi : Int := Int.ofNat w
-    2 * Phom (xi + yi + zi + wi) (xi + yi + zi) (xi + yi) xi =
-      6 * xi * wi ^ 3 * (wi - 4 * xi) ^ 2 +
-      yi * wi ^ 3 * (wi - 3 * yi) ^ 2 +
-      3 * yi * wi ^ 3 * (wi - 9 * xi) ^ 2 +
-      2 * zi * wi ^ 3 * (wi - 3 * xi) ^ 2 +
-      2 * zi ^ 2 * wi ^ 2 * (wi - 2 * xi) ^ 2 +
-      Int.ofNat (remNat x y z w) := by
-  intro xi yi zi wi
+                         + 2 z w^3 (w - 3x)^2 + 2 z^2 w^2 (w - 2x)^2 + evalPoly4 x y z w remPolyLit. -/
+set_option maxHeartbeats 400000 in
+theorem so3_five_square_sos_identity (x y z w : Int) :
+    2 * Phom (x + y + z + w) (x + y + z) (x + y) x =
+      6 * x * w ^ 3 * (w - 4 * x) ^ 2 +
+      y * w ^ 3 * (w - 3 * y) ^ 2 +
+      3 * y * w ^ 3 * (w - 9 * x) ^ 2 +
+      2 * z * w ^ 3 * (w - 3 * x) ^ 2 +
+      2 * z ^ 2 * w ^ 2 * (w - 2 * x) ^ 2 +
+      evalPoly4 x y z w remPolyLit := by
   let lhs : Expr4 := .c 2 *ₑ PhomE (.v0 +ₑ .v1 +ₑ .v2 +ₑ .v3) (.v0 +ₑ .v1 +ₑ .v2) (.v0 +ₑ .v1) .v0
   let sqE : Expr4 :=
     .c 6 *ₑ .v0 *ₑ ePow .v3 3 *ₑ eSq (.v3 -ₑ .c 4 *ₑ .v0) +ₑ
@@ -555,144 +553,115 @@ theorem so3_five_square_sos_identity (x y z w : Nat) :
     .c 3 *ₑ .v1 *ₑ ePow .v3 3 *ₑ eSq (.v3 -ₑ .c 9 *ₑ .v0) +ₑ
     .c 2 *ₑ .v2 *ₑ ePow .v3 3 *ₑ eSq (.v3 -ₑ .c 3 *ₑ .v0) +ₑ
     .c 2 *ₑ eSq .v2 *ₑ eSq .v3 *ₑ eSq (.v3 -ₑ .c 2 *ₑ .v0)
-  let rhs : Expr4 := sqE +ₑ remExpr
-  have h := reflect_eq4 lhs rhs rfl xi yi zi wi
-  have hrem := eval4_remExpr_eq_remNat x y z w
-  simpa [lhs, rhs, sqE, hrem, Phom, PhomE, e1F, e2F, e3F, e4F, e1E, e2E, e3E, e4E,
+  let rhs : Expr4 := sqE +ₑ .poly remPolyLit
+  have h := reflect_eq4 lhs rhs rfl x y z w
+  simpa [lhs, rhs, sqE, Phom, PhomE, e1F, e2F, e3F, e4F, e1E, e2E, e3E, e4E,
          eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
-
-private theorem nat_pow_nonneg_int (n k : Nat) : 0 <= (Int.ofNat n) ^ k := by
-  induction k with
-  | zero => decide
-  | succ m ih =>
-    rw [Int.pow_succ]
-    exact Int.mul_nonneg ih (Int.ofNat_nonneg n)
 
 private theorem sq_term_nonneg (c : Int) (hc : 0 <= c) (a b : Int) (ha : 0 <= a) (hb : 0 <= b) (d : Int) :
     0 <= c * a * b * d ^ 2 := by
   have hd : 0 <= d ^ 2 := by simpa [Int.pow_succ] using Int.mul_self_nonneg d
   exact Int.mul_nonneg (Int.mul_nonneg (Int.mul_nonneg hc ha) hb) hd
 
-/-- Theorem 10 (B_R(3) = 1: Non-Negativity of O(3) Coincidence Gap):
-    For all ordered non-negative quaternion squared coordinates (x+y+z+w, x+y+z, x+y, x),
+/-- Theorem 10 (B_R(3) = 1: Global Non-Negativity of O(3) Coincidence Gap):
+    For all x, y, z, w : Int with 0 <= x, y, z, w,
     0 <= 2 * Phom(x+y+z+w, x+y+z, x+y, x), proving per(O)^2 <= per(O^2) on all of O(3). -/
-theorem so3_coincidence_gap_nonneg (x y z w : Nat) :
-    0 <= 2 * Phom (Int.ofNat x + Int.ofNat y + Int.ofNat z + Int.ofNat w)
-                  (Int.ofNat x + Int.ofNat y + Int.ofNat z)
-                  (Int.ofNat x + Int.ofNat y)
-                  (Int.ofNat x) := by
+theorem so3_coincidence_gap_nonneg (x y z w : Int)
+    (hx : 0 <= x) (hy : 0 <= y) (hz : 0 <= z) (hw : 0 <= w) :
+    0 <= 2 * Phom (x + y + z + w) (x + y + z) (x + y) x := by
   rw [so3_five_square_sos_identity x y z w]
-  have hx := Int.ofNat_nonneg x
-  have hy := Int.ofNat_nonneg y
-  have hz := Int.ofNat_nonneg z
-  have hw2 := nat_pow_nonneg_int w 2
-  have hw3 := nat_pow_nonneg_int w 3
-  have hz2 := nat_pow_nonneg_int z 2
-  have h1 := sq_term_nonneg 6 (by decide) (Int.ofNat x) ((Int.ofNat w) ^ 3) hx hw3 (Int.ofNat w - 4 * Int.ofNat x)
-  have h2 := sq_term_nonneg 1 (by decide) (Int.ofNat y) ((Int.ofNat w) ^ 3) hy hw3 (Int.ofNat w - 3 * Int.ofNat y)
-  have h3 := sq_term_nonneg 3 (by decide) (Int.ofNat y) ((Int.ofNat w) ^ 3) hy hw3 (Int.ofNat w - 9 * Int.ofNat x)
-  have h4 := sq_term_nonneg 2 (by decide) (Int.ofNat z) ((Int.ofNat w) ^ 3) hz hw3 (Int.ofNat w - 3 * Int.ofNat x)
-  have h5 := sq_term_nonneg 2 (by decide) ((Int.ofNat z) ^ 2) ((Int.ofNat w) ^ 2) hz2 hw2 (Int.ofNat w - 2 * Int.ofNat x)
-  have h6 := Int.ofNat_nonneg (remNat x y z w)
-  have h2' : 0 <= Int.ofNat y * (Int.ofNat w) ^ 3 * (Int.ofNat w - 3 * Int.ofNat y) ^ 2 := by
-    simpa [Int.one_mul] using h2
+  have hw2 := int_pow_nonneg hw 2
+  have hw3 := int_pow_nonneg hw 3
+  have hz2 := int_pow_nonneg hz 2
+  have h1 := sq_term_nonneg 6 (by decide) x (w ^ 3) hx hw3 (w - 4 * x)
+  have h2' : 0 <= y * w ^ 3 * (w - 3 * y) ^ 2 := by
+    simpa [Int.one_mul] using sq_term_nonneg 1 (by decide) y (w ^ 3) hy hw3 (w - 3 * y)
+  have h3 := sq_term_nonneg 3 (by decide) y (w ^ 3) hy hw3 (w - 9 * x)
+  have h4 := sq_term_nonneg 2 (by decide) z (w ^ 3) hz hw3 (w - 3 * x)
+  have h5 := sq_term_nonneg 2 (by decide) (z ^ 2) (w ^ 2) hz2 hw2 (w - 2 * x)
+  have h6 := evalPoly4_nonneg_of_allPos hx hy hz hw remPolyLit remPolyLit_allPos
   exact Int.add_nonneg (Int.add_nonneg (Int.add_nonneg (Int.add_nonneg (Int.add_nonneg h1 h2') h3) h4) h5) h6
 
+private theorem int_pow_eq_zero {a : Int} : ∀ {k : Nat}, 0 < k -> a ^ k = 0 -> a = 0
+  | 0, hk, _ => absurd hk (by decide)
+  | 1, _, h => by simpa [Int.pow_succ] using h
+  | n + 2, _, h => by
+    rw [Int.pow_succ] at h
+    cases Int.mul_eq_zero.mp h with
+    | inl h1 => exact int_pow_eq_zero (Nat.succ_pos n) h1
+    | inr h2 => exact h2
+
+private theorem int_mul_pow_eq_zero {a b : Int} {p q : Nat} (hp : 0 < p) (hq : 0 < q)
+    (h : a ^ p * b ^ q = 0) : a * b = 0 := by
+  cases Int.mul_eq_zero.mp h with
+  | inl ha => rw [int_pow_eq_zero hp ha, Int.zero_mul]
+  | inr hb => rw [int_pow_eq_zero hq hb, Int.mul_zero]
+
 /-- Theorem 11 (Exact Octahedral Equality Characterization for B_R(3) = 1):
-    If 2 * Phom(x+y+z+w, x+y+z, x+y, x) = 0 for x, y, z, w : Nat,
+    If 2 * Phom(x+y+z+w, x+y+z, x+y, x) = 0 with x, y, z, w >= 0,
     then y = 0 AND z * w = 0 AND x * z = 0 AND x * w = 0
     (forcing the exact 3 octahedral orbits: (1,0,0,0), (1/2,1/2,0,0), (1/4,1/4,1/4,1/4)). -/
-theorem so3_equality_forces_octahedral_orbits (x y z w : Nat)
-    (hzero : 2 * Phom (Int.ofNat x + Int.ofNat y + Int.ofNat z + Int.ofNat w)
-                      (Int.ofNat x + Int.ofNat y + Int.ofNat z)
-                      (Int.ofNat x + Int.ofNat y)
-                      (Int.ofNat x) = 0) :
+theorem so3_equality_forces_octahedral_orbits (x y z w : Int)
+    (hx : 0 <= x) (hy : 0 <= y) (hz : 0 <= z) (hw : 0 <= w)
+    (hzero : 2 * Phom (x + y + z + w) (x + y + z) (x + y) x = 0) :
     y = 0 ∧ z * w = 0 ∧ x * z = 0 ∧ x * w = 0 := by
   rw [so3_five_square_sos_identity x y z w] at hzero
-  have hx := Int.ofNat_nonneg x
-  have hy := Int.ofNat_nonneg y
-  have hz := Int.ofNat_nonneg z
-  have hw2 := nat_pow_nonneg_int w 2
-  have hw3 := nat_pow_nonneg_int w 3
-  have hz2 := nat_pow_nonneg_int z 2
-  have h1 := sq_term_nonneg 6 (by decide) (Int.ofNat x) ((Int.ofNat w) ^ 3) hx hw3 (Int.ofNat w - 4 * Int.ofNat x)
-  have h2' : 0 <= Int.ofNat y * (Int.ofNat w) ^ 3 * (Int.ofNat w - 3 * Int.ofNat y) ^ 2 := by
-    simpa [Int.one_mul] using
-      sq_term_nonneg 1 (by decide) (Int.ofNat y) ((Int.ofNat w) ^ 3) hy hw3 (Int.ofNat w - 3 * Int.ofNat y)
-  have h3 := sq_term_nonneg 3 (by decide) (Int.ofNat y) ((Int.ofNat w) ^ 3) hy hw3 (Int.ofNat w - 9 * Int.ofNat x)
-  have h4 := sq_term_nonneg 2 (by decide) (Int.ofNat z) ((Int.ofNat w) ^ 3) hz hw3 (Int.ofNat w - 3 * Int.ofNat x)
-  have h5 := sq_term_nonneg 2 (by decide) ((Int.ofNat z) ^ 2) ((Int.ofNat w) ^ 2) hz2 hw2 (Int.ofNat w - 2 * Int.ofNat x)
-  have hsq_sum : 0 <= 6 * Int.ofNat x * (Int.ofNat w) ^ 3 * (Int.ofNat w - 4 * Int.ofNat x) ^ 2 +
-      Int.ofNat y * (Int.ofNat w) ^ 3 * (Int.ofNat w - 3 * Int.ofNat y) ^ 2 +
-      3 * Int.ofNat y * (Int.ofNat w) ^ 3 * (Int.ofNat w - 9 * Int.ofNat x) ^ 2 +
-      2 * Int.ofNat z * (Int.ofNat w) ^ 3 * (Int.ofNat w - 3 * Int.ofNat x) ^ 2 +
-      2 * (Int.ofNat z) ^ 2 * (Int.ofNat w) ^ 2 * (Int.ofNat w - 2 * Int.ofNat x) ^ 2 :=
+  have hw2 := int_pow_nonneg hw 2
+  have hw3 := int_pow_nonneg hw 3
+  have hz2 := int_pow_nonneg hz 2
+  have h1 := sq_term_nonneg 6 (by decide) x (w ^ 3) hx hw3 (w - 4 * x)
+  have h2' : 0 <= y * w ^ 3 * (w - 3 * y) ^ 2 := by
+    simpa [Int.one_mul] using sq_term_nonneg 1 (by decide) y (w ^ 3) hy hw3 (w - 3 * y)
+  have h3 := sq_term_nonneg 3 (by decide) y (w ^ 3) hy hw3 (w - 9 * x)
+  have h4 := sq_term_nonneg 2 (by decide) z (w ^ 3) hz hw3 (w - 3 * x)
+  have h5 := sq_term_nonneg 2 (by decide) (z ^ 2) (w ^ 2) hz2 hw2 (w - 2 * x)
+  have hsq_sum : 0 <= 6 * x * w ^ 3 * (w - 4 * x) ^ 2 +
+      y * w ^ 3 * (w - 3 * y) ^ 2 +
+      3 * y * w ^ 3 * (w - 9 * x) ^ 2 +
+      2 * z * w ^ 3 * (w - 3 * x) ^ 2 +
+      2 * z ^ 2 * w ^ 2 * (w - 2 * x) ^ 2 :=
     Int.add_nonneg (Int.add_nonneg (Int.add_nonneg (Int.add_nonneg h1 h2') h3) h4) h5
-  have hrem0 : remNat x y z w = 0 := by
-    have hle : Int.ofNat (remNat x y z w) <= 0 := by
-      have := Int.add_le_add_right hsq_sum (Int.ofNat (remNat x y z w))
+  have hrem_nn := evalPoly4_nonneg_of_allPos hx hy hz hw remPolyLit remPolyLit_allPos
+  have hrem0 : evalPoly4 x y z w remPolyLit = 0 := by
+    have hle : evalPoly4 x y z w remPolyLit <= 0 := by
+      have := Int.add_le_add_right hsq_sum (evalPoly4 x y z w remPolyLit)
       rw [Int.zero_add, hzero] at this
       exact this
-    have hge : 0 <= Int.ofNat (remNat x y z w) := Int.ofNat_nonneg _
-    exact Int.ofNat.inj (Int.le_antisymm hle hge)
-  -- From remNat = 0, individual strictly positive Nat terms must vanish:
-  -- 42 * y^6 = 0, 8 * z^2 * w^4 = 0, 128 * x * z^5 = 0, 192 * x^3 * w^3 = 0.
-  have hy6 : 42 * y ^ 6 = 0 := by
-    have hle : 42 * y ^ 6 <= remNat x y z w := by unfold remNat; omega
-    omega
-  have hzw : 8 * z ^ 2 * w ^ 4 = 0 := by
-    have hle : 8 * z ^ 2 * w ^ 4 <= remNat x y z w := by unfold remNat; omega
-    omega
-  have hxz : 128 * x * z ^ 5 = 0 := by
-    have hle : 128 * x * z ^ 5 <= remNat x y z w := by unfold remNat; omega
-    omega
-  have hxw : 192 * x ^ 3 * w ^ 3 = 0 := by
-    have hle : 192 * x ^ 3 * w ^ 3 <= remNat x y z w := by unfold remNat; omega
-    omega
+    exact Int.le_antisymm hle hrem_nn
+  have hm_y6 : ((0, 6, 0, 0), 42) ∈ remPolyLit := by decide
+  have hm_zw : ((0, 0, 2, 4), 8) ∈ remPolyLit := by decide
+  have hm_xz : ((1, 0, 5, 0), 128) ∈ remPolyLit := by decide
+  have hm_xw : ((3, 0, 0, 3), 192) ∈ remPolyLit := by decide
+  have hy6 := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (0, 6, 0, 0) 42 remPolyLit_allPos hm_y6 hrem0
+  have hzw := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (0, 0, 2, 4) 8 remPolyLit_allPos hm_zw hrem0
+  have hxz := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (1, 0, 5, 0) 128 remPolyLit_allPos hm_xz hrem0
+  have hxw := evalPoly4_term_zero_of_eq_zero hx hy hz hw remPolyLit (3, 0, 0, 3) 192 remPolyLit_allPos hm_xw hrem0
+  simp only [evalMon4, Int.pow_zero, Int.pow_one, Int.one_mul, Int.mul_one] at hy6 hzw hxz hxw
   have hy0 : y = 0 := by
-    cases y with
-    | zero => rfl
-    | succ k =>
-      have : 0 < 42 * (k + 1) ^ 6 := Nat.mul_pos (by decide) (Nat.pow_pos (Nat.succ_pos k))
-      omega
+    cases Int.mul_eq_zero.mp hy6 with
+    | inl hc => exact absurd hc (by decide)
+    | inr hpow => exact int_pow_eq_zero (by decide) hpow
   have hzw0 : z * w = 0 := by
-    cases z with
-    | zero => simp
-    | succ a =>
-      cases w with
-      | zero => simp
-      | succ b =>
-        have : 0 < 8 * (a + 1) ^ 2 * (b + 1) ^ 4 :=
-          Nat.mul_pos (Nat.mul_pos (by decide) (Nat.pow_pos (Nat.succ_pos a))) (Nat.pow_pos (Nat.succ_pos b))
-        omega
+    cases Int.mul_eq_zero.mp hzw with
+    | inl hc => exact absurd hc (by decide)
+    | inr hpow => exact int_mul_pow_eq_zero (by decide) (by decide) hpow
   have hxz0 : x * z = 0 := by
-    cases x with
-    | zero => simp
-    | succ a =>
-      cases z with
-      | zero => simp
-      | succ b =>
-        have : 0 < 128 * (a + 1) * (b + 1) ^ 5 :=
-          Nat.mul_pos (Nat.mul_pos (by decide) (Nat.succ_pos a)) (Nat.pow_pos (Nat.succ_pos b))
-        omega
+    cases Int.mul_eq_zero.mp hxz with
+    | inl hc => exact absurd hc (by decide)
+    | inr hpow =>
+      have hpow' : x ^ 1 * z ^ 5 = 0 := by simpa [Int.pow_one] using hpow
+      exact int_mul_pow_eq_zero (by decide) (by decide) hpow'
   have hxw0 : x * w = 0 := by
-    cases x with
-    | zero => simp
-    | succ a =>
-      cases w with
-      | zero => simp
-      | succ b =>
-        have : 0 < 192 * (a + 1) ^ 3 * (b + 1) ^ 3 :=
-          Nat.mul_pos (Nat.mul_pos (by decide) (Nat.pow_pos (Nat.succ_pos a))) (Nat.pow_pos (Nat.succ_pos b))
-        omega
+    cases Int.mul_eq_zero.mp hxw with
+    | inl hc => exact absurd hc (by decide)
+    | inr hpow => exact int_mul_pow_eq_zero (by decide) (by decide) hpow
   exact ⟨hy0, hzw0, hxz0, hxw0⟩
 
 /-! ### Part 4: Torus Log-Sobolev Cubic Moment Certificate & Boson-Fermion Chasm Minimum -/
 
 /-- Theorem 12 (Exact Rational Cubic Square-Root Upper Bound Certificate at t0 = 3, kappa = 7/108):
-    For all x, s : Int (representing x / s = sqrt(y) >= 0, homogenized by s >= 0):
-      108 s^6 + 54 s^4 (x^2 - s^2) - 9 s^2 (x^2 - s^2)^2 + (x^2 - s^2)^3 - 108 s^5 x
-      = (x - s)^2 * (x - 2 s)^2 * (x^2 + 6 s x + 11 s^2) >= 0. -/
+    108 s^6 + 54 s^4 (x^2 - s^2) - 9 s^2 (x^2 - s^2)^2 + (x^2 - s^2)^3 - 108 s^5 x
+    = (x - s)^2 * (x - 2 s)^2 * (x^2 + 6 s x + 11 s^2) >= 0. -/
 theorem cubic_sqrt_upper_bound_identity (x s : Int) :
     108 * s ^ 6 + 54 * s ^ 4 * (x ^ 2 - s ^ 2) - 9 * s ^ 2 * (x ^ 2 - s ^ 2) ^ 2 +
       (x ^ 2 - s ^ 2) ^ 3 - 108 * s ^ 5 * x =
@@ -721,7 +690,7 @@ theorem cubic_sqrt_upper_bound_nonneg (x s : Int) (hx : 0 <= x) (hs : 0 <= s) :
 
 /-- Theorem 13 (Exact Sixth-Moment Skewness Upper Bound E[(Y-1)^3] <= 2 Var(Y)):
     For any list of scaled probabilities p_j with 0 <= p_j <= S,
-    sum(p_j^3) <= S * sum(p_j^2), which implies 2 S^3 - 6 S sum(p_j^2) + 4 sum(p_j^3) <= 2 S (S^2 - sum(p_j^2)). -/
+    2 S^3 - 6 S sum(p_j^2) + 4 sum(p_j^3) <= 2 S (S^2 - sum(p_j^2)). -/
 def sumSq : List Int -> Int
   | [] => 0
   | p :: ps => p ^ 2 + sumSq ps
@@ -739,7 +708,7 @@ theorem sumCube_le_scale_sumSq (S : Int) (ps : List Int) (h : allInRange S ps) :
   induction ps with
   | nil => simp [sumCube, sumSq]
   | cons p rest ih =>
-    rcases h with ⟨⟨hp0, hpS⟩, hrest⟩
+    rcases h with ⟨⟨_, hpS⟩, hrest⟩
     have ih' := ih hrest
     simp only [sumCube, sumSq, Int.mul_add]
     have hterm : p ^ 3 <= S * p ^ 2 := by
@@ -770,8 +739,7 @@ theorem sixth_moment_skewness_bound (S : Int) (ps : List Int) (h : allInRange S 
   exact Int.le_of_sub_nonneg hnn
 
 /-- Theorem 14 (Exact Chasm Objective Minimum at tau = 0):
-    For kappa = p / q with 4 * p^2 <= q^2 (in particular kappa = 7/108 or optimal (2-sqrt 3)/4)
-    and any tau = t / D with 0 <= t <= D,
+    For kappa = p / q with 4 * p^2 <= q^2 and any tau = t / D with 0 <= t, 0 <= D,
     Phi(tau) - kappa^2 = tau/2 + kappa^2 ((1 - tau)^2 - 1) >= 0. -/
 theorem boson_fermion_chasm_phi_minimum (p q t D : Int)
     (ht : 0 <= t) (hD : 0 <= D) (hk : 4 * p ^ 2 <= q ^ 2) :
@@ -793,13 +761,7 @@ theorem boson_fermion_chasm_phi_minimum (p q t D : Int)
 
 /-! ### Part 5: Exact Rational Benchmarks, n = 5 Gaussian-Rational Separation, and Sylvester H_16 Bound -/
 
-/-- Theorem 15 (Exact Rational Separation & Sylvester H_16 Lower-Bound Certificates):
-    Pure kernel-decided exact integer inequalities (zero Classical.choice):
-    (a) 4 * 7^2 <= 108^2 (chasm condition for kappa = 7/108),
-    (b) R(U_5(arccos(-4/5))) = 928560265/312341497 > 8/3 = R(O_4),
-    (c) R(O_6) = 7569/1553 > 4873/1000,
-    (d) R(F_3 x F_3) = 10125/896 > 113/10,
-    (e) R(H_16 / 4) = 50692096^2 / 16! = 123109376 / 1002375 > (135 / 100)^16 (proving e^gamma_R > 1.35!). -/
+/-- Theorem 15 (Exact Rational Separation & Sylvester H_16 Lower-Bound Certificates). -/
 theorem exact_rational_benchmarks_certificate :
     4 * 7 ^ 2 <= 108 ^ 2 ∧
     3 * 928560265 > 8 * 312341497 ∧
@@ -809,11 +771,10 @@ theorem exact_rational_benchmarks_certificate :
     123109376 * 100 ^ 16 > 1002375 * 135 ^ 16 := by
   decide
 
-/-- Theorem 16 (Direct-Sum Ratio Multiplicativity):
-    For exact rational ratios (p1/q1) and (p2/q2) with positive denominators,
-    the direct-sum product (p1*p2)/(q1*q2) equals the product of individual ratios. -/
+/-- Theorem 16 (Direct-Sum Ratio Multiplicativity). -/
 theorem direct_sum_ratio_multiplicative (p1 q1 p2 q2 : Int) :
     (p1 * p2) ^ 2 * (q1 * q2) = (p1 ^ 2 * q1) * (p2 ^ 2 * q2) := by
+  simp only [Int.pow_succ, Int.pow_zero, Int.one_mul]
   ac_rfl
 
 end BosonicCoincidenceChasm
