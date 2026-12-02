@@ -64,7 +64,6 @@ def eval4 (x0 x1 x2 x3 : Int) : Expr4 -> Int
   | .mul a b => eval4 x0 x1 x2 x3 a * eval4 x0 x1 x2 x3 b
   | .poly p => evalPoly4 x0 x1 x2 x3 p
 
-/-- Structurally recursive inner merge helper (so kernel reduces by rfl!). -/
 def polyMergeStep (m1 : Mon4) (k1 : Int) (r1 : Poly4) (mergeR1 : Poly4 -> Poly4) : Poly4 -> Poly4
   | [] => (m1, k1) :: r1
   | (m2, k2) :: r2 =>
@@ -72,12 +71,10 @@ def polyMergeStep (m1 : Mon4) (k1 : Int) (r1 : Poly4) (mergeR1 : Poly4 -> Poly4)
     | .lt => (m1, k1) :: mergeR1 ((m2, k2) :: r2)
     | .gt => (m2, k2) :: polyMergeStep m1 k1 r1 mergeR1 r2
     | .eq =>
-      let s := k1 + k2
-      match s == 0 with
+      match (k1 + k2 == 0) with
       | true => mergeR1 r2
-      | false => (m1, s) :: mergeR1 r2
+      | false => (m1, k1 + k2) :: mergeR1 r2
 
-/-- Structurally recursive O(M) merge of two sorted Poly4 lists (kernel-reducible by rfl). -/
 def polyMerge : Poly4 -> Poly4 -> Poly4
   | [], q => q
   | (m1, k1) :: r1, q => polyMergeStep m1 k1 r1 (polyMerge r1) q
@@ -86,14 +83,12 @@ def polyNeg : Poly4 -> Poly4
   | [] => []
   | (m, k) :: rest => (m, -k) :: polyNeg rest
 
-/-- Structurally recursive linear-time monomial scaling (preserves lex order). -/
 def polyMulTerm (m : Mon4) (k : Int) : Poly4 -> Poly4
   | [] => []
   | (m', k') :: rest =>
-    let p := k * k'
-    match p == 0 with
+    match (k * k' == 0) with
     | true => polyMulTerm m k rest
-    | false => (monMul m m', p) :: polyMulTerm m k rest
+    | false => (monMul m m', k * k') :: polyMulTerm m k rest
 
 def polyMul : Poly4 -> Poly4 -> Poly4
   | [], _ => []
@@ -157,10 +152,10 @@ private theorem evalPoly4_polyMergeStep (x0 x1 x2 x3 : Int) (m1 : Mon4) (k1 : In
     · have hm : m1 = m2 := monCmp_eq_iff m1 m2 hcmp
       subst hm
       cases hs : (k1 + k2 == 0)
-      · simp only [evalPoly4, hR1, Int.add_mul]
+      · simp only [hs, evalPoly4, hR1, Int.add_mul]
         ac_rfl
       · have hs0 : k1 + k2 = 0 := beq_iff_eq.mp hs
-        simp only [evalPoly4, hR1]
+        simp only [hs, evalPoly4, hR1]
         calc
           evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2
               = 0 * evalMon4 x0 x1 x2 x3 m1 + (evalPoly4 x0 x1 x2 x3 r1 + evalPoly4 x0 x1 x2 x3 r2) := by simp
@@ -197,12 +192,12 @@ private theorem evalPoly4_polyMulTerm (x0 x1 x2 x3 : Int) (m : Mon4) (k : Int) (
     rcases hd with ⟨m', k'⟩
     unfold polyMulTerm
     cases hp : (k * k' == 0)
-    · simp only [evalPoly4, ih, evalMon4_mul, Int.mul_add]
+    · simp only [hp, evalPoly4, ih, evalMon4_mul, Int.mul_add]
       have hterm : (k * k') * (evalMon4 x0 x1 x2 x3 m * evalMon4 x0 x1 x2 x3 m') =
           (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') := by ac_rfl
       rw [hterm]
     · have hp0 : k * k' = 0 := beq_iff_eq.mp hp
-      simp only [ih, evalPoly4, Int.mul_add]
+      simp only [hp, ih, evalPoly4, Int.mul_add]
       have hzero : (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m') = 0 := by
         calc
           (k * evalMon4 x0 x1 x2 x3 m) * (k' * evalMon4 x0 x1 x2 x3 m')
@@ -244,7 +239,7 @@ theorem reflect_eq4 (e1 e2 : Expr4) (h : norm4 e1 = norm4 e2) (x0 x1 x2 x3 : Int
     eval4 x0 x1 x2 x3 e1 = eval4 x0 x1 x2 x3 e2 := by
   rw [← evalPoly4_norm4, ← evalPoly4_norm4, h]
 
-/-! ### Helper Expr4 constructors & Positivity Engine for Poly4 -/
+/-! ### Helper Expr4 constructors & Constructive Zero-Axiom Positivity Engine -/
 
 def eAdd (a b : Expr4) : Expr4 := .add a b
 def eSub (a b : Expr4) : Expr4 := .sub a b
@@ -259,12 +254,19 @@ infixl:65 " -ₑ " => eSub
 infixl:70 " *ₑ " => eMul
 
 private theorem int_sq_nonneg (a : Int) : 0 <= a * a := by
-  cases Int.le_total 0 a with
-  | inl h => exact Int.mul_nonneg h h
-  | inr h =>
-    have hn : 0 <= -a := Int.neg_nonneg_of_nonpos h
-    have hp := Int.mul_nonneg hn hn
-    simpa [Int.neg_mul, Int.mul_neg, Int.neg_neg] using hp
+  cases a with
+  | ofNat n =>
+    have h : Int.ofNat n * Int.ofNat n = Int.ofNat (n * n) := rfl
+    rw [h]
+    exact Int.natCast_nonneg (n * n)
+  | negSucc n =>
+    have h : Int.negSucc n * Int.negSucc n = Int.ofNat ((n + 1) * (n + 1)) := rfl
+    rw [h]
+    exact Int.natCast_nonneg ((n + 1) * (n + 1))
+
+private theorem int_pow2_nonneg (a : Int) : 0 <= a ^ 2 := by
+  rw [Int.pow_succ, Int.pow_one]
+  exact int_sq_nonneg a
 
 private theorem int_pow_nonneg {a : Int} (ha : 0 <= a) (k : Nat) : 0 <= a ^ k := by
   induction k with
@@ -326,8 +328,7 @@ private theorem evalPoly4_term_zero_of_eq_zero {x0 x1 x2 x3 : Int}
 
 /-! ### Part 1: Exact n = 2 Orthogonal / Unitary Coincidence Bound -/
 
-/-- Theorem 1 (n = 2): For any scaled real orthogonal entries (c, s),
-    per(O^2) - per(O)^2 = (c^4 + s^4) - (c^2 - s^2)^2 = 2 c^2 s^2 >= 0. -/
+/-- Theorem 1 (n = 2): per(O^2) - per(O)^2 = (c^4 + s^4) - (c^2 - s^2)^2 = 2 c^2 s^2 >= 0. -/
 theorem n2_coincidence_gap_nonneg (c s : Int) :
     0 <= (c ^ 4 + s ^ 4) - (c ^ 2 - s ^ 2) ^ 2 := by
   have hid : (c ^ 4 + s ^ 4) - (c ^ 2 - s ^ 2) ^ 2 = 2 * ((c * s) * (c * s)) := by
@@ -340,8 +341,7 @@ theorem n2_coincidence_gap_nonneg (c s : Int) :
 
 /-! ### Part 2: Exact n = 3 Complex Unitary Permanent Identity & Birkhoff Cubic Bound -/
 
-/-- Theorem 2 (Exact 3x3 Polarization Identity):
-    |P + M|^2 - |P - M|^2 = 4 (pR mR + pI mI). -/
+/-- Theorem 2 (Exact 3x3 Polarization Identity). -/
 theorem polarization_perm_det_diff (pR pI mR mI : Int) :
     ((pR + mR) ^ 2 + (pI + mI) ^ 2) - ((pR - mR) ^ 2 + (pI - mI) ^ 2) =
       4 * (pR * mR + pI * mI) := by
@@ -358,6 +358,13 @@ def perm3E (m00 m01 m02 m10 m11 m12 m20 m21 m22 : Expr4) : Expr4 :=
   m00 *ₑ m11 *ₑ m22 +ₑ m01 *ₑ m12 *ₑ m20 +ₑ m02 *ₑ m10 *ₑ m21 +ₑ
   m00 *ₑ m12 *ₑ m21 +ₑ m01 *ₑ m10 *ₑ m22 +ₑ m02 *ₑ m11 *ₑ m20
 
+def b_d02P : Poly4 := [((0, 1, 0, 0), -1), ((1, 0, 0, 0), -1)]
+def b_d12P : Poly4 := [((0, 0, 0, 1), -1), ((0, 0, 1, 0), -1)]
+def b_d20P : Poly4 := [((0, 0, 1, 0), -1), ((1, 0, 0, 0), -1)]
+def b_d21P : Poly4 := [((0, 0, 0, 1), -1), ((0, 1, 0, 0), -1)]
+def b_d22P : Poly4 := [((0, 0, 0, 1), 1), ((0, 0, 1, 0), 1), ((0, 1, 0, 0), 1), ((1, 0, 0, 0), 1)]
+
+set_option maxHeartbeats 800000 in
 /-- Theorem 3 (Exact 3x3 Birkhoff Permanent Expansion):
     For 3 B = J_3 + D (D zero row/column sums): 2 per(J_3 + D) = 12 + 3 ||D||_F^2 + 2 per(D). -/
 theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
@@ -368,23 +375,37 @@ theorem birkhoff_n3_permanent_expansion (a b c d : Int) :
               c ^ 2 + d ^ 2 + (-c - d) ^ 2 +
               (-a - c) ^ 2 + (-b - d) ^ 2 + (a + b + c + d) ^ 2) +
     2 * perm3 a b (-a - b) c d (-c - d) (-a - c) (-b - d) (a + b + c + d) := by
-  let d02 : Expr4 := .c 0 -ₑ .v0 -ₑ .v1
-  let d12 : Expr4 := .c 0 -ₑ .v2 -ₑ .v3
-  let d20 : Expr4 := .c 0 -ₑ .v0 -ₑ .v2
-  let d21 : Expr4 := .c 0 -ₑ .v1 -ₑ .v3
-  let d22 : Expr4 := .v0 +ₑ .v1 +ₑ .v2 +ₑ .v3
-  let lhs : Expr4 := .c 2 *ₑ perm3E (.c 1 +ₑ .v0) (.c 1 +ₑ .v1) (.c 1 -ₑ .v0 -ₑ .v1)
-                                    (.c 1 +ₑ .v2) (.c 1 +ₑ .v3) (.c 1 -ₑ .v2 -ₑ .v3)
-                                    (.c 1 -ₑ .v0 -ₑ .v2) (.c 1 -ₑ .v1 -ₑ .v3) (.c 1 +ₑ d22)
-  let frob : Expr4 := eSq .v0 +ₑ eSq .v1 +ₑ eSq d02 +ₑ eSq .v2 +ₑ eSq .v3 +ₑ eSq d12 +ₑ
-                      eSq d20 +ₑ eSq d21 +ₑ eSq d22
+  have hd02 : evalPoly4 a b c d b_d02P = -a - b := by
+    have h := reflect_eq4 (.poly b_d02P) (.c 0 -ₑ .v0 -ₑ .v1) rfl a b c d
+    simpa [eSub, eval4] using h
+  have hd12 : evalPoly4 a b c d b_d12P = -c - d := by
+    have h := reflect_eq4 (.poly b_d12P) (.c 0 -ₑ .v2 -ₑ .v3) rfl a b c d
+    simpa [eSub, eval4] using h
+  have hd20 : evalPoly4 a b c d b_d20P = -a - c := by
+    have h := reflect_eq4 (.poly b_d20P) (.c 0 -ₑ .v0 -ₑ .v2) rfl a b c d
+    simpa [eSub, eval4] using h
+  have hd21 : evalPoly4 a b c d b_d21P = -b - d := by
+    have h := reflect_eq4 (.poly b_d21P) (.c 0 -ₑ .v1 -ₑ .v3) rfl a b c d
+    simpa [eSub, eval4] using h
+  have hd22 : evalPoly4 a b c d b_d22P = a + b + c + d := by
+    have h := reflect_eq4 (.poly b_d22P) (.v0 +ₑ .v1 +ₑ .v2 +ₑ .v3) rfl a b c d
+    simpa [eAdd, eval4] using h
+  let lhs : Expr4 := .c 2 *ₑ perm3E (.c 1 +ₑ .v0) (.c 1 +ₑ .v1) (.c 1 +ₑ .poly b_d02P)
+                                    (.c 1 +ₑ .v2) (.c 1 +ₑ .v3) (.c 1 +ₑ .poly b_d12P)
+                                    (.c 1 +ₑ .poly b_d20P) (.c 1 +ₑ .poly b_d21P) (.c 1 +ₑ .poly b_d22P)
+  let frob : Expr4 := eSq .v0 +ₑ eSq .v1 +ₑ eSq (.poly b_d02P) +ₑ eSq .v2 +ₑ eSq .v3 +ₑ eSq (.poly b_d12P) +ₑ
+                      eSq (.poly b_d20P) +ₑ eSq (.poly b_d21P) +ₑ eSq (.poly b_d22P)
   let rhs : Expr4 := .c 12 +ₑ .c 3 *ₑ frob +ₑ
-                     .c 2 *ₑ perm3E .v0 .v1 d02 .v2 .v3 d12 d20 d21 d22
+                     .c 2 *ₑ perm3E .v0 .v1 (.poly b_d02P) .v2 .v3 (.poly b_d12P) (.poly b_d20P) (.poly b_d21P) (.poly b_d22P)
   have h := reflect_eq4 lhs rhs rfl a b c d
-  simpa [lhs, rhs, frob, d02, d12, d20, d21, d22, perm3, perm3E, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
+  have h1 : 1 + (-a - b) = 1 - a - b := by omega
+  have h2 : 1 + (-c - d) = 1 - c - d := by omega
+  have h3 : 1 + (-a - c) = 1 - a - c := by omega
+  have h4 : 1 + (-b - d) = 1 - b - d := by omega
+  simpa [lhs, rhs, frob, hd02, hd12, hd20, hd21, hd22, h1, h2, h3, h4,
+         perm3, perm3E, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
 
-/-- Theorem 4 (Exact Zero-Sum Cubic Extremal Identity & Inequality):
-    2 (a^2 + b^2)^3 - a^2 (a^2 + 3 b^2)^2 = (b^2 - a^2)^2 (2 b^2 + a^2) >= 0. -/
+/-- Theorem 4 (Exact Zero-Sum Cubic Extremal Identity & Inequality). -/
 theorem cubic_norm_extremal_identity (a b : Int) :
     2 * (a ^ 2 + b ^ 2) ^ 3 - a ^ 2 * (a ^ 2 + 3 * b ^ 2) ^ 2 =
       (b ^ 2 - a ^ 2) ^ 2 * (2 * b ^ 2 + a ^ 2) := by
@@ -396,18 +417,14 @@ theorem cubic_norm_extremal_identity (a b : Int) :
 theorem cubic_norm_extremal_nonneg (a b : Int) :
     a ^ 2 * (a ^ 2 + 3 * b ^ 2) ^ 2 <= 2 * (a ^ 2 + b ^ 2) ^ 3 := by
   have hid := cubic_norm_extremal_identity a b
-  have h1 : 0 <= (b ^ 2 - a ^ 2) ^ 2 := by
-    simpa [Int.pow_succ] using int_sq_nonneg (b ^ 2 - a ^ 2)
-  have h2 : 0 <= 2 * b ^ 2 + a ^ 2 := by
-    have hb : 0 <= b ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg b
-    have ha : 0 <= a ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg a
-    exact Int.add_nonneg (Int.mul_nonneg (by decide) hb) ha
+  have h1 : 0 <= (b ^ 2 - a ^ 2) ^ 2 := int_pow2_nonneg (b ^ 2 - a ^ 2)
+  have h2 : 0 <= 2 * b ^ 2 + a ^ 2 :=
+    Int.add_nonneg (Int.mul_nonneg (by decide) (int_pow2_nonneg b)) (int_pow2_nonneg a)
   have hprod : 0 <= (b ^ 2 - a ^ 2) ^ 2 * (2 * b ^ 2 + a ^ 2) := Int.mul_nonneg h1 h2
   rw [← hid] at hprod
   exact Int.le_of_sub_nonneg hprod
 
-/-- Theorem 5 (Complex Cube Norm-Squared Identity):
-    For alpha = s + i r, |alpha^3|^2 = (s^2 + r^2)^3. -/
+/-- Theorem 5 (Complex Cube Norm-Squared Identity). -/
 theorem complex_cube_norm_sq (s r : Int) :
     (s ^ 3 - 3 * r ^ 2 * s) ^ 2 + (3 * r * s ^ 2 - r ^ 3) ^ 2 = (s ^ 2 + r ^ 2) ^ 3 := by
   let lhs : Expr4 := eSq (ePow .v0 3 -ₑ .c 3 *ₑ eSq .v1 *ₑ .v0) +ₑ
@@ -416,8 +433,7 @@ theorem complex_cube_norm_sq (s r : Int) :
   have h := reflect_eq4 lhs rhs rfl s r 0 0
   simpa [lhs, rhs, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
 
-/-- Theorem 6 (Exact Birkhoff Cubic Stability Margin):
-    Whenever R2 <= 2 * S2 (||Delta||_F^2 <= 2), 2 * R2^3 <= 4 * S2 * R2^2. -/
+/-- Theorem 6 (Exact Birkhoff Cubic Stability Margin). -/
 theorem birkhoff_cubic_stability_margin (R2 S2 : Int) (hbd : R2 <= 2 * S2) :
     2 * R2 ^ 3 <= 4 * S2 * R2 ^ 2 := by
   have hdiff : 4 * S2 * R2 ^ 2 - 2 * R2 ^ 3 = 2 * R2 ^ 2 * (2 * S2 - R2) := by
@@ -425,10 +441,8 @@ theorem birkhoff_cubic_stability_margin (R2 S2 : Int) (hbd : R2 <= 2 * S2) :
     let rhs : Expr4 := .c 2 *ₑ eSq .v0 *ₑ (.c 2 *ₑ .v1 -ₑ .v0)
     have h := reflect_eq4 lhs rhs rfl R2 S2 0 0
     simpa [lhs, rhs, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
-  have hR2 : 0 <= R2 ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg R2
-  have hsub : 0 <= 2 * S2 - R2 := Int.sub_nonneg.mpr hbd
   have hpos : 0 <= 2 * R2 ^ 2 * (2 * S2 - R2) :=
-    Int.mul_nonneg (Int.mul_nonneg (by decide) hR2) hsub
+    Int.mul_nonneg (Int.mul_nonneg (by decide) (int_pow2_nonneg R2)) (Int.sub_nonneg.mpr hbd)
   rw [← hdiff] at hpos
   exact Int.le_of_sub_nonneg hpos
 
@@ -443,34 +457,6 @@ def e1E (a b c d : Expr4) : Expr4 := a +ₑ b +ₑ c +ₑ d
 def e2E (a b c d : Expr4) : Expr4 := a *ₑ b +ₑ a *ₑ c +ₑ a *ₑ d +ₑ b *ₑ c +ₑ b *ₑ d +ₑ c *ₑ d
 def e3E (a b c d : Expr4) : Expr4 := a *ₑ b *ₑ c +ₑ a *ₑ b *ₑ d +ₑ a *ₑ c *ₑ d +ₑ b *ₑ c *ₑ d
 def e4E (a b c d : Expr4) : Expr4 := a *ₑ b *ₑ c *ₑ d
-
-/-- Theorem 7 (Exact SO(3) Quaternion Permanent Identity):
-    per(O(w, x, y, z)) = e1^3 - 8 e1 e2 + 48 e3 in (a, b, c, d) = (w^2, x^2, y^2, z^2). -/
-theorem so3_quaternion_permanent_formula (w x y z : Int) :
-    perm3 (w ^ 2 + x ^ 2 - y ^ 2 - z ^ 2) (2 * (x * y - w * z)) (2 * (x * z + w * y))
-          (2 * (x * y + w * z)) (w ^ 2 - x ^ 2 + y ^ 2 - z ^ 2) (2 * (y * z - w * x))
-          (2 * (x * z - w * y)) (2 * (y * z + w * x)) (w ^ 2 - x ^ 2 - y ^ 2 + z ^ 2) =
-    (e1F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2)) ^ 3 -
-      8 * e1F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) * e2F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) +
-      48 * e3F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
-  let a := eSq .v0
-  let b := eSq .v1
-  let c := eSq .v2
-  let d := eSq .v3
-  let o00 := a +ₑ b -ₑ c -ₑ d
-  let o01 := .c 2 *ₑ (.v1 *ₑ .v2 -ₑ .v0 *ₑ .v3)
-  let o02 := .c 2 *ₑ (.v1 *ₑ .v3 +ₑ .v0 *ₑ .v2)
-  let o10 := .c 2 *ₑ (.v1 *ₑ .v2 +ₑ .v0 *ₑ .v3)
-  let o11 := a -ₑ b +ₑ c -ₑ d
-  let o12 := .c 2 *ₑ (.v2 *ₑ .v3 -ₑ .v0 *ₑ .v1)
-  let o20 := .c 2 *ₑ (.v1 *ₑ .v3 -ₑ .v0 *ₑ .v2)
-  let o21 := .c 2 *ₑ (.v2 *ₑ .v3 +ₑ .v0 *ₑ .v1)
-  let o22 := a -ₑ b -ₑ c +ₑ d
-  let lhs : Expr4 := perm3E o00 o01 o02 o10 o11 o12 o20 o21 o22
-  let rhs : Expr4 := ePow (e1E a b c d) 3 -ₑ .c 8 *ₑ e1E a b c d *ₑ e2E a b c d +ₑ .c 48 *ₑ e3E a b c d
-  have h := reflect_eq4 lhs rhs rfl w x y z
-  simpa [lhs, rhs, o00, o01, o02, o10, o11, o12, o20, o21, o22, a, b, c, d,
-         perm3, perm3E, e1F, e2F, e3F, e1E, e2E, e3E, eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
 
 def Phom (a b c d : Int) : Int :=
   (e1F a b c d) ^ 4 * e2F a b c d -
@@ -488,6 +474,219 @@ def PhomE (a b c d : Expr4) : Expr4 :=
   .c 80 *ₑ e1E a b c d *ₑ e2E a b c d *ₑ e3E a b c d -ₑ
   .c 240 *ₑ eSq (e3E a b c d)
 
+def o00P : Poly4 := [((0, 0, 0, 2), -1), ((0, 0, 2, 0), -1), ((0, 2, 0, 0), 1), ((2, 0, 0, 0), 1)]
+def o00SqP : Poly4 := [
+  ((0, 0, 0, 4), 1), ((0, 0, 2, 2), 2), ((0, 0, 4, 0), 1), ((0, 2, 0, 2), -2),
+  ((0, 2, 2, 0), -2), ((0, 4, 0, 0), 1), ((2, 0, 0, 2), -2), ((2, 0, 2, 0), -2),
+  ((2, 2, 0, 0), 2), ((4, 0, 0, 0), 1)
+]
+def o01P : Poly4 := [((0, 1, 1, 0), 2), ((1, 0, 0, 1), -2)]
+def o01SqP : Poly4 := [((0, 2, 2, 0), 4), ((1, 1, 1, 1), -8), ((2, 0, 0, 2), 4)]
+def o02P : Poly4 := [((0, 1, 0, 1), 2), ((1, 0, 1, 0), 2)]
+def o02SqP : Poly4 := [((0, 2, 0, 2), 4), ((1, 1, 1, 1), 8), ((2, 0, 2, 0), 4)]
+def o10P : Poly4 := [((0, 1, 1, 0), 2), ((1, 0, 0, 1), 2)]
+def o10SqP : Poly4 := [((0, 2, 2, 0), 4), ((1, 1, 1, 1), 8), ((2, 0, 0, 2), 4)]
+def o11P : Poly4 := [((0, 0, 0, 2), -1), ((0, 0, 2, 0), 1), ((0, 2, 0, 0), -1), ((2, 0, 0, 0), 1)]
+def o11SqP : Poly4 := [
+  ((0, 0, 0, 4), 1), ((0, 0, 2, 2), -2), ((0, 0, 4, 0), 1), ((0, 2, 0, 2), 2),
+  ((0, 2, 2, 0), -2), ((0, 4, 0, 0), 1), ((2, 0, 0, 2), -2), ((2, 0, 2, 0), 2),
+  ((2, 2, 0, 0), -2), ((4, 0, 0, 0), 1)
+]
+def o12P : Poly4 := [((0, 0, 1, 1), 2), ((1, 1, 0, 0), -2)]
+def o12SqP : Poly4 := [((0, 0, 2, 2), 4), ((1, 1, 1, 1), -8), ((2, 2, 0, 0), 4)]
+def o20P : Poly4 := [((0, 1, 0, 1), 2), ((1, 0, 1, 0), -2)]
+def o20SqP : Poly4 := [((0, 2, 0, 2), 4), ((1, 1, 1, 1), -8), ((2, 0, 2, 0), 4)]
+def o21P : Poly4 := [((0, 0, 1, 1), 2), ((1, 1, 0, 0), 2)]
+def o21SqP : Poly4 := [((0, 0, 2, 2), 4), ((1, 1, 1, 1), 8), ((2, 2, 0, 0), 4)]
+def o22P : Poly4 := [((0, 0, 0, 2), 1), ((0, 0, 2, 0), -1), ((0, 2, 0, 0), -1), ((2, 0, 0, 0), 1)]
+def o22SqP : Poly4 := [
+  ((0, 0, 0, 4), 1), ((0, 0, 2, 2), -2), ((0, 0, 4, 0), 1), ((0, 2, 0, 2), -2),
+  ((0, 2, 2, 0), 2), ((0, 4, 0, 0), 1), ((2, 0, 0, 2), 2), ((2, 0, 2, 0), -2),
+  ((2, 2, 0, 0), -2), ((4, 0, 0, 0), 1)
+]
+def e1Q_P : Poly4 := [((0, 0, 0, 2), 1), ((0, 0, 2, 0), 1), ((0, 2, 0, 0), 1), ((2, 0, 0, 0), 1)]
+def e2Q_P : Poly4 := [
+  ((0, 0, 2, 2), 1), ((0, 2, 0, 2), 1), ((0, 2, 2, 0), 1), ((2, 0, 0, 2), 1),
+  ((2, 0, 2, 0), 1), ((2, 2, 0, 0), 1)
+]
+def e3Q_P : Poly4 := [((0, 2, 2, 2), 1), ((2, 0, 2, 2), 1), ((2, 2, 0, 2), 1), ((2, 2, 2, 0), 1)]
+def e4Q_P : Poly4 := [((2, 2, 2, 2), 1)]
+def perOQ_P : Poly4 := [
+  ((0, 0, 0, 6), 1), ((0, 0, 2, 4), -5), ((0, 0, 4, 2), -5), ((0, 0, 6, 0), 1),
+  ((0, 2, 0, 4), -5), ((0, 2, 2, 2), 30), ((0, 2, 4, 0), -5), ((0, 4, 0, 2), -5),
+  ((0, 4, 2, 0), -5), ((0, 6, 0, 0), 1), ((2, 0, 0, 4), -5), ((2, 0, 2, 2), 30),
+  ((2, 0, 4, 0), -5), ((2, 2, 0, 2), 30), ((2, 2, 2, 0), 30), ((2, 4, 0, 0), -5),
+  ((4, 0, 0, 2), -5), ((4, 0, 2, 0), -5), ((4, 2, 0, 0), -5), ((6, 0, 0, 0), 1)
+]
+def t0SqP : Poly4 := [
+  ((0, 0, 0, 12), 1), ((0, 0, 2, 10), -2), ((0, 0, 4, 8), -1), ((0, 0, 6, 6), 4),
+  ((0, 0, 8, 4), -1), ((0, 0, 10, 2), -2), ((0, 0, 12, 0), 1), ((0, 2, 0, 10), -2),
+  ((0, 2, 2, 8), 6), ((0, 2, 4, 6), -4), ((0, 2, 6, 4), -4), ((0, 2, 8, 2), 6),
+  ((0, 2, 10, 0), -2), ((0, 4, 0, 8), -1), ((0, 4, 2, 6), -4), ((0, 4, 4, 4), 10),
+  ((0, 4, 6, 2), -4), ((0, 4, 8, 0), -1), ((0, 6, 0, 6), 4), ((0, 6, 2, 4), -4),
+  ((0, 6, 4, 2), -4), ((0, 6, 6, 0), 4), ((0, 8, 0, 4), -1), ((0, 8, 2, 2), 6),
+  ((0, 8, 4, 0), -1), ((0, 10, 0, 2), -2), ((0, 10, 2, 0), -2), ((0, 12, 0, 0), 1),
+  ((2, 0, 0, 10), -2), ((2, 0, 2, 8), 6), ((2, 0, 4, 6), -4), ((2, 0, 6, 4), -4),
+  ((2, 0, 8, 2), 6), ((2, 0, 10, 0), -2), ((2, 2, 0, 8), 6), ((2, 2, 2, 6), -8),
+  ((2, 2, 4, 4), 4), ((2, 2, 6, 2), -8), ((2, 2, 8, 0), 6), ((2, 4, 0, 6), -4),
+  ((2, 4, 2, 4), 4), ((2, 4, 4, 2), 4), ((2, 4, 6, 0), -4), ((2, 6, 0, 4), -4),
+  ((2, 6, 2, 2), -8), ((2, 6, 4, 0), -4), ((2, 8, 0, 2), 6), ((2, 8, 2, 0), 6),
+  ((2, 10, 0, 0), -2), ((4, 0, 0, 8), -1), ((4, 0, 2, 6), -4), ((4, 0, 4, 4), 10),
+  ((4, 0, 6, 2), -4), ((4, 0, 8, 0), -1), ((4, 2, 0, 6), -4), ((4, 2, 2, 4), 4),
+  ((4, 2, 4, 2), 4), ((4, 2, 6, 0), -4), ((4, 4, 0, 4), 10), ((4, 4, 2, 2), 4),
+  ((4, 4, 4, 0), 10), ((4, 6, 0, 2), -4), ((4, 6, 2, 0), -4), ((4, 8, 0, 0), -1),
+  ((6, 0, 0, 6), 4), ((6, 0, 2, 4), -4), ((6, 0, 4, 2), -4), ((6, 0, 6, 0), 4),
+  ((6, 2, 0, 4), -4), ((6, 2, 2, 2), -8), ((6, 2, 4, 0), -4), ((6, 4, 0, 2), -4),
+  ((6, 4, 2, 0), -4), ((6, 6, 0, 0), 4), ((8, 0, 0, 4), -1), ((8, 0, 2, 2), 6),
+  ((8, 0, 4, 0), -1), ((8, 2, 0, 2), 6), ((8, 2, 2, 0), 6), ((8, 4, 0, 0), -1),
+  ((10, 0, 0, 2), -2), ((10, 0, 2, 0), -2), ((10, 2, 0, 0), -2), ((12, 0, 0, 0), 1)
+]
+def t1SqP : Poly4 := [
+  ((0, 4, 4, 4), 64), ((1, 3, 3, 5), -128), ((1, 3, 5, 3), -128), ((1, 5, 3, 3), -128),
+  ((2, 2, 2, 6), 64), ((2, 2, 4, 4), 256), ((2, 2, 6, 2), 64), ((2, 4, 2, 4), 256),
+  ((2, 4, 4, 2), 256), ((2, 6, 2, 2), 64), ((3, 1, 3, 5), -128), ((3, 1, 5, 3), -128),
+  ((3, 3, 1, 5), -128), ((3, 3, 3, 3), -512), ((3, 3, 5, 1), -128), ((3, 5, 1, 3), -128),
+  ((3, 5, 3, 1), -128), ((4, 0, 4, 4), 64), ((4, 2, 2, 4), 256), ((4, 2, 4, 2), 256),
+  ((4, 4, 0, 4), 64), ((4, 4, 2, 2), 256), ((4, 4, 4, 0), 64), ((5, 1, 3, 3), -128),
+  ((5, 3, 1, 3), -128), ((5, 3, 3, 1), -128), ((6, 2, 2, 2), 64)
+]
+def t2SqP : Poly4 := [
+  ((0, 4, 4, 4), 64), ((1, 3, 3, 5), 128), ((1, 3, 5, 3), 128), ((1, 5, 3, 3), 128),
+  ((2, 2, 2, 6), 64), ((2, 2, 4, 4), 256), ((2, 2, 6, 2), 64), ((2, 4, 2, 4), 256),
+  ((2, 4, 4, 2), 256), ((2, 6, 2, 2), 64), ((3, 1, 3, 5), 128), ((3, 1, 5, 3), 128),
+  ((3, 3, 1, 5), 128), ((3, 3, 3, 3), 512), ((3, 3, 5, 1), 128), ((3, 5, 1, 3), 128),
+  ((3, 5, 3, 1), 128), ((4, 0, 4, 4), 64), ((4, 2, 2, 4), 256), ((4, 2, 4, 2), 256),
+  ((4, 4, 0, 4), 64), ((4, 4, 2, 2), 256), ((4, 4, 4, 0), 64), ((5, 1, 3, 3), 128),
+  ((5, 3, 1, 3), 128), ((5, 3, 3, 1), 128), ((6, 2, 2, 2), 64)
+]
+def t3SqP : Poly4 := [
+  ((0, 0, 4, 8), 16), ((0, 0, 6, 6), 32), ((0, 0, 8, 4), 16), ((0, 2, 4, 6), -32),
+  ((0, 2, 6, 4), -32), ((0, 4, 4, 4), 16), ((2, 0, 4, 6), -32), ((2, 0, 6, 4), -32),
+  ((2, 2, 2, 6), -32), ((2, 2, 4, 4), -32), ((2, 2, 6, 2), -32), ((2, 4, 2, 4), 64),
+  ((2, 4, 4, 2), 64), ((2, 6, 2, 2), -32), ((4, 0, 4, 4), 16), ((4, 2, 2, 4), 64),
+  ((4, 2, 4, 2), 64), ((4, 4, 0, 4), 16), ((4, 4, 2, 2), -32), ((4, 4, 4, 0), 16),
+  ((4, 6, 0, 2), -32), ((4, 6, 2, 0), -32), ((4, 8, 0, 0), 16), ((6, 2, 2, 2), -32),
+  ((6, 4, 0, 2), -32), ((6, 4, 2, 0), -32), ((6, 6, 0, 0), 32), ((8, 4, 0, 0), 16)
+]
+def t4SqP : Poly4 := [
+  ((0, 4, 4, 4), 16), ((0, 4, 6, 2), -32), ((0, 4, 8, 0), 16), ((0, 6, 4, 2), -32),
+  ((0, 6, 6, 0), 32), ((0, 8, 4, 0), 16), ((2, 2, 2, 6), -32), ((2, 2, 4, 4), 64),
+  ((2, 2, 6, 2), -32), ((2, 4, 2, 4), 64), ((2, 4, 4, 2), -32), ((2, 4, 6, 0), -32),
+  ((2, 6, 2, 2), -32), ((2, 6, 4, 0), -32), ((4, 0, 0, 8), 16), ((4, 0, 2, 6), -32),
+  ((4, 0, 4, 4), 16), ((4, 2, 0, 6), -32), ((4, 2, 2, 4), -32), ((4, 2, 4, 2), 64),
+  ((4, 4, 0, 4), 16), ((4, 4, 2, 2), 64), ((4, 4, 4, 0), 16), ((6, 0, 0, 6), 32),
+  ((6, 0, 2, 4), -32), ((6, 2, 0, 4), -32), ((6, 2, 2, 2), -32), ((8, 0, 0, 4), 16)
+]
+def t5SqP : Poly4 := [
+  ((0, 4, 0, 8), 16), ((0, 4, 2, 6), -32), ((0, 4, 4, 4), 16), ((0, 6, 0, 6), 32),
+  ((0, 6, 2, 4), -32), ((0, 8, 0, 4), 16), ((2, 2, 2, 6), -32), ((2, 2, 4, 4), 64),
+  ((2, 2, 6, 2), -32), ((2, 4, 0, 6), -32), ((2, 4, 2, 4), -32), ((2, 4, 4, 2), 64),
+  ((2, 6, 0, 4), -32), ((2, 6, 2, 2), -32), ((4, 0, 4, 4), 16), ((4, 0, 6, 2), -32),
+  ((4, 0, 8, 0), 16), ((4, 2, 2, 4), 64), ((4, 2, 4, 2), -32), ((4, 2, 6, 0), -32),
+  ((4, 4, 0, 4), 16), ((4, 4, 2, 2), 64), ((4, 4, 4, 0), 16), ((6, 0, 4, 2), -32),
+  ((6, 0, 6, 0), 32), ((6, 2, 2, 2), -32), ((6, 2, 4, 0), -32), ((8, 0, 4, 0), 16)
+]
+def perOQ_SqP : Poly4 := [
+  ((0, 0, 0, 12), 1), ((0, 0, 2, 10), -10), ((0, 0, 4, 8), 15), ((0, 0, 6, 6), 52),
+  ((0, 0, 8, 4), 15), ((0, 0, 10, 2), -10), ((0, 0, 12, 0), 1), ((0, 2, 0, 10), -10),
+  ((0, 2, 2, 8), 110), ((0, 2, 4, 6), -260), ((0, 2, 6, 4), -260), ((0, 2, 8, 2), 110),
+  ((0, 2, 10, 0), -10), ((0, 4, 0, 8), 15), ((0, 4, 2, 6), -260), ((0, 4, 4, 4), 1050),
+  ((0, 4, 6, 2), -260), ((0, 4, 8, 0), 15), ((0, 6, 0, 6), 52), ((0, 6, 2, 4), -260),
+  ((0, 6, 4, 2), -260), ((0, 6, 6, 0), 52), ((0, 8, 0, 4), 15), ((0, 8, 2, 2), 110),
+  ((0, 8, 4, 0), 15), ((0, 10, 0, 2), -10), ((0, 10, 2, 0), -10), ((0, 12, 0, 0), 1),
+  ((2, 0, 0, 10), -10), ((2, 0, 2, 8), 110), ((2, 0, 4, 6), -260), ((2, 0, 6, 4), -260),
+  ((2, 0, 8, 2), 110), ((2, 0, 10, 0), -10), ((2, 2, 0, 8), 110), ((2, 2, 2, 6), -840),
+  ((2, 2, 4, 4), 1300), ((2, 2, 6, 2), -840), ((2, 2, 8, 0), 110), ((2, 4, 0, 6), -260),
+  ((2, 4, 2, 4), 1300), ((2, 4, 4, 2), 1300), ((2, 4, 6, 0), -260), ((2, 6, 0, 4), -260),
+  ((2, 6, 2, 2), -840), ((2, 6, 4, 0), -260), ((2, 8, 0, 2), 110), ((2, 8, 2, 0), 110),
+  ((2, 10, 0, 0), -10), ((4, 0, 0, 8), 15), ((4, 0, 2, 6), -260), ((4, 0, 4, 4), 1050),
+  ((4, 0, 6, 2), -260), ((4, 0, 8, 0), 15), ((4, 2, 0, 6), -260), ((4, 2, 2, 4), 1300),
+  ((4, 2, 4, 2), 1300), ((4, 2, 6, 0), -260), ((4, 4, 0, 4), 1050), ((4, 4, 2, 2), 1300),
+  ((4, 4, 4, 0), 1050), ((4, 6, 0, 2), -260), ((4, 6, 2, 0), -260), ((4, 8, 0, 0), 15),
+  ((6, 0, 0, 6), 52), ((6, 0, 2, 4), -260), ((6, 0, 4, 2), -260), ((6, 0, 6, 0), 52),
+  ((6, 2, 0, 4), -260), ((6, 2, 2, 2), -840), ((6, 2, 4, 0), -260), ((6, 4, 0, 2), -260),
+  ((6, 4, 2, 0), -260), ((6, 6, 0, 0), 52), ((8, 0, 0, 4), 15), ((8, 0, 2, 2), 110),
+  ((8, 0, 4, 0), 15), ((8, 2, 0, 2), 110), ((8, 2, 2, 0), 110), ((8, 4, 0, 0), 15),
+  ((10, 0, 0, 2), -10), ((10, 0, 2, 0), -10), ((10, 2, 0, 0), -10), ((12, 0, 0, 0), 1)
+]
+def phomQ_P : Poly4 := [
+  ((0, 0, 2, 10), 1), ((0, 0, 6, 6), -2), ((0, 0, 10, 2), 1), ((0, 2, 0, 10), 1),
+  ((0, 2, 2, 8), -13), ((0, 2, 4, 6), 28), ((0, 2, 6, 4), 28), ((0, 2, 8, 2), -13),
+  ((0, 2, 10, 0), 1), ((0, 4, 2, 6), 28), ((0, 4, 4, 4), -108), ((0, 4, 6, 2), 28),
+  ((0, 6, 0, 6), -2), ((0, 6, 2, 4), 28), ((0, 6, 4, 2), 28), ((0, 6, 6, 0), -2),
+  ((0, 8, 2, 2), -13), ((0, 10, 0, 2), 1), ((0, 10, 2, 0), 1), ((2, 0, 0, 10), 1),
+  ((2, 0, 2, 8), -13), ((2, 0, 4, 6), 28), ((2, 0, 6, 4), 28), ((2, 0, 8, 2), -13),
+  ((2, 0, 10, 0), 1), ((2, 2, 0, 8), -13), ((2, 2, 2, 6), 108), ((2, 2, 4, 4), -86),
+  ((2, 2, 6, 2), 108), ((2, 2, 8, 0), -13), ((2, 4, 0, 6), 28), ((2, 4, 2, 4), -86),
+  ((2, 4, 4, 2), -86), ((2, 4, 6, 0), 28), ((2, 6, 0, 4), 28), ((2, 6, 2, 2), 108),
+  ((2, 6, 4, 0), 28), ((2, 8, 0, 2), -13), ((2, 8, 2, 0), -13), ((2, 10, 0, 0), 1),
+  ((4, 0, 2, 6), 28), ((4, 0, 4, 4), -108), ((4, 0, 6, 2), 28), ((4, 2, 0, 6), 28),
+  ((4, 2, 2, 4), -86), ((4, 2, 4, 2), -86), ((4, 2, 6, 0), 28), ((4, 4, 0, 4), -108),
+  ((4, 4, 2, 2), -86), ((4, 4, 4, 0), -108), ((4, 6, 0, 2), 28), ((4, 6, 2, 0), 28),
+  ((6, 0, 0, 6), -2), ((6, 0, 2, 4), 28), ((6, 0, 4, 2), 28), ((6, 0, 6, 0), -2),
+  ((6, 2, 0, 4), 28), ((6, 2, 2, 2), 108), ((6, 2, 4, 0), 28), ((6, 4, 0, 2), 28),
+  ((6, 4, 2, 0), 28), ((6, 6, 0, 0), -2), ((8, 0, 2, 2), -13), ((8, 2, 0, 2), -13),
+  ((8, 2, 2, 0), -13), ((10, 0, 0, 2), 1), ((10, 0, 2, 0), 1), ((10, 2, 0, 0), 1)
+]
+
+set_option maxHeartbeats 800000 in
+/-- Theorem 7 (Exact SO(3) Quaternion Permanent Identity):
+    per(O(w, x, y, z)) = e1^3 - 8 e1 e2 + 48 e3 in (w^2, x^2, y^2, z^2). -/
+theorem so3_quaternion_permanent_formula (w x y z : Int) :
+    perm3 (w ^ 2 + x ^ 2 - y ^ 2 - z ^ 2) (2 * (x * y - w * z)) (2 * (x * z + w * y))
+          (2 * (x * y + w * z)) (w ^ 2 - x ^ 2 + y ^ 2 - z ^ 2) (2 * (y * z - w * x))
+          (2 * (x * z - w * y)) (2 * (y * z + w * x)) (w ^ 2 - x ^ 2 - y ^ 2 + z ^ 2) =
+    (e1F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2)) ^ 3 -
+      8 * e1F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) * e2F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) +
+      48 * e3F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+  have h00 : evalPoly4 w x y z o00P = w ^ 2 + x ^ 2 - y ^ 2 - z ^ 2 := by
+    have h := reflect_eq4 (.poly o00P) (eSq .v0 +ₑ eSq .v1 -ₑ eSq .v2 -ₑ eSq .v3) rfl w x y z
+    simpa [eAdd, eSub, eSq, eval4, Int.pow_succ] using h
+  have h01 : evalPoly4 w x y z o01P = 2 * (x * y - w * z) := by
+    have h := reflect_eq4 (.poly o01P) (.c 2 *ₑ (.v1 *ₑ .v2 -ₑ .v0 *ₑ .v3)) rfl w x y z
+    simpa [eSub, eMul, eval4] using h
+  have h02 : evalPoly4 w x y z o02P = 2 * (x * z + w * y) := by
+    have h := reflect_eq4 (.poly o02P) (.c 2 *ₑ (.v1 *ₑ .v3 +ₑ .v0 *ₑ .v2)) rfl w x y z
+    simpa [eAdd, eMul, eval4] using h
+  have h10 : evalPoly4 w x y z o10P = 2 * (x * y + w * z) := by
+    have h := reflect_eq4 (.poly o10P) (.c 2 *ₑ (.v1 *ₑ .v2 +ₑ .v0 *ₑ .v3)) rfl w x y z
+    simpa [eAdd, eMul, eval4] using h
+  have h11 : evalPoly4 w x y z o11P = w ^ 2 - x ^ 2 + y ^ 2 - z ^ 2 := by
+    have h := reflect_eq4 (.poly o11P) (eSq .v0 -ₑ eSq .v1 +ₑ eSq .v2 -ₑ eSq .v3) rfl w x y z
+    simpa [eAdd, eSub, eSq, eval4, Int.pow_succ] using h
+  have h12 : evalPoly4 w x y z o12P = 2 * (y * z - w * x) := by
+    have h := reflect_eq4 (.poly o12P) (.c 2 *ₑ (.v2 *ₑ .v3 -ₑ .v0 *ₑ .v1)) rfl w x y z
+    simpa [eSub, eMul, eval4] using h
+  have h20 : evalPoly4 w x y z o20P = 2 * (x * z - w * y) := by
+    have h := reflect_eq4 (.poly o20P) (.c 2 *ₑ (.v1 *ₑ .v3 -ₑ .v0 *ₑ .v2)) rfl w x y z
+    simpa [eSub, eMul, eval4] using h
+  have h21 : evalPoly4 w x y z o21P = 2 * (y * z + w * x) := by
+    have h := reflect_eq4 (.poly o21P) (.c 2 *ₑ (.v2 *ₑ .v3 +ₑ .v0 *ₑ .v1)) rfl w x y z
+    simpa [eAdd, eMul, eval4] using h
+  have h22 : evalPoly4 w x y z o22P = w ^ 2 - x ^ 2 - y ^ 2 + z ^ 2 := by
+    have h := reflect_eq4 (.poly o22P) (eSq .v0 -ₑ eSq .v1 -ₑ eSq .v2 +ₑ eSq .v3) rfl w x y z
+    simpa [eAdd, eSub, eSq, eval4, Int.pow_succ] using h
+  have he1 : evalPoly4 w x y z e1Q_P = e1F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+    have h := reflect_eq4 (.poly e1Q_P) (e1E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
+    simpa [e1F, e1E, eAdd, eSq, eval4, Int.pow_succ] using h
+  have he2 : evalPoly4 w x y z e2Q_P = e2F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+    have h := reflect_eq4 (.poly e2Q_P) (e2E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
+    simpa [e2F, e2E, eAdd, eMul, eSq, eval4, Int.pow_succ] using h
+  have he3 : evalPoly4 w x y z e3Q_P = e3F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+    have h := reflect_eq4 (.poly e3Q_P) (e3E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
+    simpa [e3F, e3E, eAdd, eMul, eSq, eval4, Int.pow_succ] using h
+  have hL := reflect_eq4
+    (perm3E (.poly o00P) (.poly o01P) (.poly o02P) (.poly o10P) (.poly o11P) (.poly o12P) (.poly o20P) (.poly o21P) (.poly o22P))
+    (.poly perOQ_P) rfl w x y z
+  have hR := reflect_eq4
+    (ePow (.poly e1Q_P) 3 -ₑ .c 8 *ₑ .poly e1Q_P *ₑ .poly e2Q_P +ₑ .c 48 *ₑ .poly e3Q_P)
+    (.poly perOQ_P) rfl w x y z
+  have hcomb : eval4 w x y z (perm3E (.poly o00P) (.poly o01P) (.poly o02P) (.poly o10P) (.poly o11P) (.poly o12P) (.poly o20P) (.poly o21P) (.poly o22P)) =
+               eval4 w x y z (ePow (.poly e1Q_P) 3 -ₑ .c 8 *ₑ .poly e1Q_P *ₑ .poly e2Q_P +ₑ .c 48 *ₑ .poly e3Q_P) :=
+    hL.trans hR.symm
+  simpa [h00, h01, h02, h10, h11, h12, h20, h21, h22, he1, he2, he3,
+         perm3, perm3E, eAdd, eSub, eMul, ePow, eval4, Int.pow_succ] using hcomb
+
 set_option maxHeartbeats 1200000 in
 /-- Theorem 8 (Exact SO(3) Quaternion Coincidence Gap Polynomial):
     per(O^2) - per(O)^2 = 8 * Phom(w^2, x^2, y^2, z^2). -/
@@ -499,27 +698,68 @@ theorem so3_quaternion_gap_identity (w x y z : Int) :
            (2 * (x * y + w * z)) (w ^ 2 - x ^ 2 + y ^ 2 - z ^ 2) (2 * (y * z - w * x))
            (2 * (x * z - w * y)) (2 * (y * z + w * x)) (w ^ 2 - x ^ 2 - y ^ 2 + z ^ 2)) ^ 2 =
     8 * Phom (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
-  let a := eSq .v0
-  let b := eSq .v1
-  let c := eSq .v2
-  let d := eSq .v3
-  let o00 := a +ₑ b -ₑ c -ₑ d
-  let o01 := .c 2 *ₑ (.v1 *ₑ .v2 -ₑ .v0 *ₑ .v3)
-  let o02 := .c 2 *ₑ (.v1 *ₑ .v3 +ₑ .v0 *ₑ .v2)
-  let o10 := .c 2 *ₑ (.v1 *ₑ .v2 +ₑ .v0 *ₑ .v3)
-  let o11 := a -ₑ b +ₑ c -ₑ d
-  let o12 := .c 2 *ₑ (.v2 *ₑ .v3 -ₑ .v0 *ₑ .v1)
-  let o20 := .c 2 *ₑ (.v1 *ₑ .v3 -ₑ .v0 *ₑ .v2)
-  let o21 := .c 2 *ₑ (.v2 *ₑ .v3 +ₑ .v0 *ₑ .v1)
-  let o22 := a -ₑ b -ₑ c +ₑ d
-  let lhs : Expr4 :=
-    perm3E (eSq o00) (eSq o01) (eSq o02) (eSq o10) (eSq o11) (eSq o12) (eSq o20) (eSq o21) (eSq o22) -ₑ
-    eSq (perm3E o00 o01 o02 o10 o11 o12 o20 o21 o22)
-  let rhs : Expr4 := .c 8 *ₑ PhomE a b c d
-  have h := reflect_eq4 lhs rhs rfl w x y z
-  simpa [lhs, rhs, o00, o01, o02, o10, o11, o12, o20, o21, o22, a, b, c, d,
-         perm3, perm3E, Phom, PhomE, e1F, e2F, e3F, e4F, e1E, e2E, e3E, e4E,
-         eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
+  rw [so3_quaternion_permanent_formula w x y z]
+  have hs00 : evalPoly4 w x y z o00SqP = (w ^ 2 + x ^ 2 - y ^ 2 - z ^ 2) ^ 2 := by
+    have h := reflect_eq4 (.poly o00SqP) (eSq (eSq .v0 +ₑ eSq .v1 -ₑ eSq .v2 -ₑ eSq .v3)) rfl w x y z
+    simpa [eAdd, eSub, eSq, eval4, Int.pow_succ] using h
+  have hs01 : evalPoly4 w x y z o01SqP = (2 * (x * y - w * z)) ^ 2 := by
+    have h := reflect_eq4 (.poly o01SqP) (eSq (.c 2 *ₑ (.v1 *ₑ .v2 -ₑ .v0 *ₑ .v3))) rfl w x y z
+    simpa [eSub, eMul, eSq, eval4, Int.pow_succ] using h
+  have hs02 : evalPoly4 w x y z o02SqP = (2 * (x * z + w * y)) ^ 2 := by
+    have h := reflect_eq4 (.poly o02SqP) (eSq (.c 2 *ₑ (.v1 *ₑ .v3 +ₑ .v0 *ₑ .v2))) rfl w x y z
+    simpa [eAdd, eMul, eSq, eval4, Int.pow_succ] using h
+  have hs10 : evalPoly4 w x y z o10SqP = (2 * (x * y + w * z)) ^ 2 := by
+    have h := reflect_eq4 (.poly o10SqP) (eSq (.c 2 *ₑ (.v1 *ₑ .v2 +ₑ .v0 *ₑ .v3))) rfl w x y z
+    simpa [eAdd, eMul, eSq, eval4, Int.pow_succ] using h
+  have hs11 : evalPoly4 w x y z o11SqP = (w ^ 2 - x ^ 2 + y ^ 2 - z ^ 2) ^ 2 := by
+    have h := reflect_eq4 (.poly o11SqP) (eSq (eSq .v0 -ₑ eSq .v1 +ₑ eSq .v2 -ₑ eSq .v3)) rfl w x y z
+    simpa [eAdd, eSub, eSq, eval4, Int.pow_succ] using h
+  have hs12 : evalPoly4 w x y z o12SqP = (2 * (y * z - w * x)) ^ 2 := by
+    have h := reflect_eq4 (.poly o12SqP) (eSq (.c 2 *ₑ (.v2 *ₑ .v3 -ₑ .v0 *ₑ .v1))) rfl w x y z
+    simpa [eSub, eMul, eSq, eval4, Int.pow_succ] using h
+  have hs20 : evalPoly4 w x y z o20SqP = (2 * (x * z - w * y)) ^ 2 := by
+    have h := reflect_eq4 (.poly o20SqP) (eSq (.c 2 *ₑ (.v1 *ₑ .v3 -ₑ .v0 *ₑ .v2))) rfl w x y z
+    simpa [eSub, eMul, eSq, eval4, Int.pow_succ] using h
+  have hs21 : evalPoly4 w x y z o21SqP = (2 * (y * z + w * x)) ^ 2 := by
+    have h := reflect_eq4 (.poly o21SqP) (eSq (.c 2 *ₑ (.v2 *ₑ .v3 +ₑ .v0 *ₑ .v1))) rfl w x y z
+    simpa [eAdd, eMul, eSq, eval4, Int.pow_succ] using h
+  have hs22 : evalPoly4 w x y z o22SqP = (w ^ 2 - x ^ 2 - y ^ 2 + z ^ 2) ^ 2 := by
+    have h := reflect_eq4 (.poly o22SqP) (eSq (eSq .v0 -ₑ eSq .v1 -ₑ eSq .v2 +ₑ eSq .v3)) rfl w x y z
+    simpa [eAdd, eSub, eSq, eval4, Int.pow_succ] using h
+  have he1 : evalPoly4 w x y z e1Q_P = e1F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+    have h := reflect_eq4 (.poly e1Q_P) (e1E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
+    simpa [e1F, e1E, eAdd, eSq, eval4, Int.pow_succ] using h
+  have he2 : evalPoly4 w x y z e2Q_P = e2F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+    have h := reflect_eq4 (.poly e2Q_P) (e2E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
+    simpa [e2F, e2E, eAdd, eMul, eSq, eval4, Int.pow_succ] using h
+  have he3 : evalPoly4 w x y z e3Q_P = e3F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+    have h := reflect_eq4 (.poly e3Q_P) (e3E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
+    simpa [e3F, e3E, eAdd, eMul, eSq, eval4, Int.pow_succ] using h
+  have he4 : evalPoly4 w x y z e4Q_P = e4F (w ^ 2) (x ^ 2) (y ^ 2) (z ^ 2) := by
+    have h := reflect_eq4 (.poly e4Q_P) (e4E (eSq .v0) (eSq .v1) (eSq .v2) (eSq .v3)) rfl w x y z
+    simpa [e4F, e4E, eMul, eSq, eval4, Int.pow_succ] using h
+  -- Each of the 6 products in per(O^2), proved individually in milliseconds!
+  have ht0 := reflect_eq4 (.poly o00SqP *ₑ .poly o11SqP *ₑ .poly o22SqP) (.poly t0SqP) rfl w x y z
+  have ht1 := reflect_eq4 (.poly o01SqP *ₑ .poly o12SqP *ₑ .poly o20SqP) (.poly t1SqP) rfl w x y z
+  have ht2 := reflect_eq4 (.poly o02SqP *ₑ .poly o10SqP *ₑ .poly o21SqP) (.poly t2SqP) rfl w x y z
+  have ht3 := reflect_eq4 (.poly o00SqP *ₑ .poly o12SqP *ₑ .poly o21SqP) (.poly t3SqP) rfl w x y z
+  have ht4 := reflect_eq4 (.poly o01SqP *ₑ .poly o10SqP *ₑ .poly o22SqP) (.poly t4SqP) rfl w x y z
+  have ht5 := reflect_eq4 (.poly o02SqP *ₑ .poly o11SqP *ₑ .poly o20SqP) (.poly t5SqP) rfl w x y z
+  have hperO := reflect_eq4 (ePow (.poly e1Q_P) 3 -ₑ .c 8 *ₑ .poly e1Q_P *ₑ .poly e2Q_P +ₑ .c 48 *ₑ .poly e3Q_P) (.poly perOQ_P) rfl w x y z
+  have hperOSq := reflect_eq4 (eSq (.poly perOQ_P)) (.poly perOQ_SqP) rfl w x y z
+  have hPhom := reflect_eq4
+    (ePow (.poly e1Q_P) 4 *ₑ .poly e2Q_P -ₑ .c 14 *ₑ ePow (.poly e1Q_P) 3 *ₑ .poly e3Q_P -ₑ
+     .c 4 *ₑ eSq (.poly e1Q_P) *ₑ eSq (.poly e2Q_P) +ₑ .c 32 *ₑ eSq (.poly e1Q_P) *ₑ .poly e4Q_P +ₑ
+     .c 80 *ₑ .poly e1Q_P *ₑ .poly e2Q_P *ₑ .poly e3Q_P -ₑ .c 240 *ₑ eSq (.poly e3Q_P))
+    (.poly phomQ_P) rfl w x y z
+  have hFinal := reflect_eq4
+    ((.poly t0SqP +ₑ .poly t1SqP +ₑ .poly t2SqP +ₑ .poly t3SqP +ₑ .poly t4SqP +ₑ .poly t5SqP) -ₑ .poly perOQ_SqP)
+    (.c 8 *ₑ .poly phomQ_P) rfl w x y z
+  simp only [eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ, Int.pow_zero, Int.one_mul] at ht0 ht1 ht2 ht3 ht4 ht5 hperO hperOSq hPhom hFinal
+  simp only [perm3, Phom, Int.pow_succ, Int.pow_zero, Int.one_mul]
+  rw [← hs00, ← hs01, ← hs02, ← hs10, ← hs11, ← hs12, ← hs20, ← hs21, ← hs22, ← he1, ← he2, ← he3, ← he4]
+  rw [ht0, ht1, ht2, ht3, ht4, ht5, hperO, hperOSq, hPhom]
+  exact hFinal
 
 /-- The 69 strictly positive integer monomials in R(x, y, z, w) = 2 * Phom(x+y+z+w, x+y+z, x+y, x) - squares. -/
 def remPolyLit : Poly4 := [
@@ -568,9 +808,8 @@ theorem so3_five_square_sos_identity (x y z w : Int) :
          eAdd, eSub, eMul, eSq, ePow, eval4, Int.pow_succ] using h
 
 private theorem sq_term_nonneg (c : Int) (hc : 0 <= c) (a b : Int) (ha : 0 <= a) (hb : 0 <= b) (d : Int) :
-    0 <= c * a * b * d ^ 2 := by
-  have hd : 0 <= d ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg d
-  exact Int.mul_nonneg (Int.mul_nonneg (Int.mul_nonneg hc ha) hb) hd
+    0 <= c * a * b * d ^ 2 :=
+  Int.mul_nonneg (Int.mul_nonneg (Int.mul_nonneg hc ha) hb) (int_pow2_nonneg d)
 
 /-- Theorem 10 (B_R(3) = 1: Global Non-Negativity of O(3) Coincidence Gap). -/
 theorem so3_coincidence_gap_nonneg (x y z w : Int)
@@ -681,13 +920,11 @@ theorem cubic_sqrt_upper_bound_nonneg (x s : Int) (hx : 0 <= x) (hs : 0 <= s) :
     0 <= 108 * s ^ 6 + 54 * s ^ 4 * (x ^ 2 - s ^ 2) - 9 * s ^ 2 * (x ^ 2 - s ^ 2) ^ 2 +
          (x ^ 2 - s ^ 2) ^ 3 - 108 * s ^ 5 * x := by
   rw [cubic_sqrt_upper_bound_identity x s]
-  have h1 : 0 <= (x - s) ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg (x - s)
-  have h2 : 0 <= (x - 2 * s) ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg (x - 2 * s)
+  have h1 : 0 <= (x - s) ^ 2 := int_pow2_nonneg (x - s)
+  have h2 : 0 <= (x - 2 * s) ^ 2 := int_pow2_nonneg (x - 2 * s)
   have h3 : 0 <= x ^ 2 + 6 * s * x + 11 * s ^ 2 := by
-    have hx2 : 0 <= x ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg x
-    have hs2 : 0 <= s ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg s
     have hxs : 0 <= 6 * s * x := Int.mul_nonneg (Int.mul_nonneg (by decide) hs) hx
-    exact Int.add_nonneg (Int.add_nonneg hx2 hxs) (Int.mul_nonneg (by decide) hs2)
+    exact Int.add_nonneg (Int.add_nonneg (int_pow2_nonneg x) hxs) (Int.mul_nonneg (by decide) (int_pow2_nonneg s))
   exact Int.mul_nonneg (Int.mul_nonneg h1 h2) h3
 
 /-- Theorem 13 (Exact Sixth-Moment Skewness Upper Bound E[(Y-1)^3] <= 2 Var(Y)). -/
@@ -712,8 +949,7 @@ theorem sumCube_le_scale_sumSq (S : Int) (ps : List Int) (h : allInRange S ps) :
     have ih' := ih hrest
     simp only [sumCube, sumSq, Int.mul_add]
     have hterm : p ^ 3 <= S * p ^ 2 := by
-      have hp2 : 0 <= p ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg p
-      have hsub : 0 <= (S - p) * p ^ 2 := Int.mul_nonneg (Int.sub_nonneg.mpr hpS) hp2
+      have hsub : 0 <= (S - p) * p ^ 2 := Int.mul_nonneg (Int.sub_nonneg.mpr hpS) (int_pow2_nonneg p)
       have heq : S * p ^ 2 - p ^ 3 = (S - p) * p ^ 2 := by
         let lhs : Expr4 := .v1 *ₑ eSq .v0 -ₑ ePow .v0 3
         let rhs : Expr4 := (.v1 -ₑ .v0) *ₑ eSq .v0
@@ -750,8 +986,7 @@ theorem boson_fermion_chasm_phi_minimum (p q t D : Int)
     have h := reflect_eq4 lhs rhs rfl p q t D
     simpa [lhs, rhs, eAdd, eSub, eMul, eSq, eval4, Int.pow_succ] using h
   have h1 : 0 <= (q ^ 2 - 4 * p ^ 2) * D := Int.mul_nonneg (Int.sub_nonneg.mpr hk) hD
-  have hp2 : 0 <= p ^ 2 := by simpa [Int.pow_succ] using int_sq_nonneg p
-  have h2 : 0 <= 2 * p ^ 2 * t := Int.mul_nonneg (Int.mul_nonneg (by decide) hp2) ht
+  have h2 : 0 <= 2 * p ^ 2 * t := Int.mul_nonneg (Int.mul_nonneg (by decide) (int_pow2_nonneg p)) ht
   have hpos : 0 <= t * ((q ^ 2 - 4 * p ^ 2) * D + 2 * p ^ 2 * t) :=
     Int.mul_nonneg ht (Int.add_nonneg h1 h2)
   rw [← hid] at hpos
