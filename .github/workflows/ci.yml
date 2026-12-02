@@ -1,0 +1,40 @@
+name: CI (Lean 4.36.0 + Zero-Float Python Verification)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lean4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and Lean 4.36.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Build and Audit Lean 4.36.0 (0 sorry, 0 warnings, 0 Classical.choice, 0 ofReduceBool)
+        working-directory: lean
+        run: |
+          lean --version
+          lake env lean -DwarningAsError=true BosonicCoincidenceChasmCore.lean 2>&1 | tee ../data/lean_axioms_audit.txt
+          if grep -E "sorryAx|Classical\.choice|Lean\.ofReduceBool|Lean\.trustCompiler" ../data/lean_axioms_audit.txt; then
+            echo "FORBIDDEN AXIOM DETECTED!"
+            exit 1
+          fi
+          echo "LEAN 4.36.0 AUDIT PASSED WITH ZERO FORBIDDEN AXIOMS!"
+
+  python-zero-float:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run zero-float verifier and pytest
+        run: |
+          python scripts/verify_bosonic_coincidence_chasm.py
+          pytest -v

@@ -1,0 +1,6 @@
+name = "bosonic_coincidence_chasm"
+version = "0.1.0"
+defaultTargets = ["BosonicCoincidenceChasmCore"]
+
+[[lean_lib]]
+name = "BosonicCoincidenceChasmCore"
